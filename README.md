@@ -27,6 +27,10 @@ A task exits unsuccessfully if optimality was not proven; the time limit does
 not guarantee a proof. The cluster environment
 requires Gurobi and a valid license.
 
+For the same 20 `ep3-20` instances with rotations disabled, submit
+`sbatch slurm_eg3d_nrot_opt.sbatch`. Each box is restricted to its input
+orientation, and results are written separately to `results_EG3D_nrot_opt/`.
+
 ## Egeblad 2D exact optimization
 
 Submit `sbatch slurm_eg2d_opt.sbatch` from the repository root for all 80
