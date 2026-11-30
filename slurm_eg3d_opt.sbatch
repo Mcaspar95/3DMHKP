@@ -6,8 +6,8 @@
 #SBATCH --mem=16G
 #SBATCH --time=24:00:00
 #SBATCH --mail-type=END,FAIL
-#SBATCH --constraint="XEON_E5_2637v3"
-
+##SBATCH --constraint="XEON_E5_2637v3"
+#SBATCH --constraint="EPYC_7262"
 set -euo pipefail
 source /home/mcaspar/3DPCPTP/bin/activate
 export GRB_LICENSE_FILE=/software/gurobi/gurobi.lic
@@ -20,9 +20,9 @@ export PYTHONDONTWRITEBYTECODE=1
 cd "${SLURM_SUBMIT_DIR}"
 shopt -s nullglob
 export LC_ALL=C
-instances=(Egeblad/ep3-20-*.txt)
+instances=(Egeblad/ep3-40-*.txt)
 if [ "${#instances[@]}" -ne 20 ]; then
-    echo "Expected 20 Egeblad ep3-20 instances, found ${#instances[@]}" >&2
+    echo "Expected 20 Egeblad ep3-40 instances, found ${#instances[@]}" >&2
     exit 1
 fi
 if [[ ! "${SLURM_ARRAY_TASK_ID}" =~ ^[0-9]+$ ]] || \
@@ -55,8 +55,8 @@ output = Path(sys.argv[2])
 threads = int(sys.argv[3])
 started = time.time()
 instance = exact.build_instance(path, value_mode="flat")
-if len(instance["boxes"]) != 20 or len(instance["containers"]) != 1:
-    raise ValueError(f"{path}: expected 20 boxes and one container")
+if len(instance["boxes"]) != 40 or len(instance["containers"]) != 1:
+    raise ValueError(f"{path}: expected 40 boxes and one container")
 
 compat = exact.compatibility(instance)
 warm_start = exact.greedy_pack(instance, compat, time_budget=30)
