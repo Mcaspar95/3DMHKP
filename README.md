@@ -17,6 +17,57 @@ result. These are upper bounds, not feasible packings or exact certificates.
 The cluster Python environment must contain NumPy and SciPy; `highspy` is
 optional. The `packing-bounds-1.0.0` release directory is not needed.
 
+For exact packings of the 20 `ep3-20` instances, submit
+`sbatch slurm_eg3d_opt.sbatch` from the repository root. Each array task runs
+the Gurobi MILP with flat profits and free rotations, using eight CPUs and up
+to 23 hours 50 minutes of solver time (24 hours of Slurm wall time). Results,
+including verified placements, the dual bound and `proven_optimal`, are written
+to `results_EG3D_opt/` (`dual_bound` is null if no finite bound is available).
+A task exits unsuccessfully if optimality was not proven; the time limit does
+not guarantee a proof. The cluster environment
+requires Gurobi and a valid license.
+
+For the same 20 `ep3-20` instances with rotations disabled, submit
+`sbatch slurm_eg3d_nrot_opt.sbatch`. Each box is restricted to its input
+orientation, and results are written separately to `results_EG3D_nrot_opt/`.
+
+## Egeblad 2D exact optimization
+
+Submit `sbatch slurm_eg2d_opt.sbatch` from the repository root for all 80
+`ep2` instances in the paper (20 each with 30, 50, 100 and 200 rectangles).
+The original-format inputs are in `Egeblad/ep2/`, mirrored from
+[PackingSolver](https://github.com/fontanf/packingsolver/tree/759f8627b5e2652014644e23303a5249cb84ca05/data/rectangle_raw/egeblad2009).
+The model maximizes the original item profits in one bin, permits 90-degree
+rotations and does not impose guillotine cuts. Each task uses Gurobi, eight
+CPUs, 16 GB of memory and a 23-hour-50-minute solver limit within 24 hours of
+Slurm time. The cluster environment needs Gurobi and a valid license.
+
+Results and verified placements are saved in `results_EG2D_opt/`. Check
+`proven_optimal`: a time limit does not guarantee a proof, and an unproven
+task exits unsuccessfully after writing its incumbent and dual bound (null if
+unavailable). Larger instances may need substantially more time or memory.
+
+## Beasley 2D exact optimization
+
+Submit `sbatch slurm_beasley2d_opt.sbatch` from the repository root to process
+the 210 instances in `Beasley/ngcutfs1.txt`, one per task. The model uses
+original profits and copy limits, permits non-guillotine packings, and forbids
+rotations. It solves the integral area-only 1D knapsack from Eq. (9) of
+Egeblad and Pisinger (2009), then checks selected sets geometrically and cuts
+only proven-infeasible selections. This is an exact method, but a 24-hour
+Slurm limit (23 hours 50 minutes of optimization time) does not guarantee an
+optimality proof. A greedy packing provides an initial incumbent. Each task
+requests eight CPUs and 16 GB and needs Gurobi.
+
+Per-instance JSON files are written under `results_Beasley2D_opt/<array-job-id>/`.
+They include the exact 1D optimum when proved, incumbent placements, dual bound,
+proof status, and percent deviation `100 * (1D - value) / 1D`. Unproven tasks
+exit unsuccessfully. A dependent summary job writes `summary.json` with the
+mean deviation, timings, proof count and missing instances; it includes
+time-limited incumbents and identifies incomplete results. The paper's Table 3
+time measures time to the best heuristic solution, so exact-solver times are
+not directly comparable.
+
 ## CS instances
 
 Submit `slurm_cs.sbatch` from the repository root to run one SA task per CS
