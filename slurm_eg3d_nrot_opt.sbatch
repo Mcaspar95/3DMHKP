@@ -2,11 +2,12 @@
 #SBATCH -J 3DMHKP-EG3D-nrot-opt
 #SBATCH --array=0-19
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=1
 #SBATCH --mem=16G
-#SBATCH --time=24:00:00
+#SBATCH --time=2:00:00
 #SBATCH --mail-type=END,FAIL
-#SBATCH --constraint="XEON_E5_2637v3"
+##SBATCH --constraint="XEON_E5_2637v3"
+#SBATCH --constraint="EPYC_7262"
 
 set -euo pipefail
 source /home/mcaspar/3DPCPTP/bin/activate
@@ -20,9 +21,9 @@ export PYTHONDONTWRITEBYTECODE=1
 cd "${SLURM_SUBMIT_DIR}"
 shopt -s nullglob
 export LC_ALL=C
-instances=(Egeblad/ep3-20-*.txt)
+instances=(Egeblad/ep3-40-*.txt)
 if [ "${#instances[@]}" -ne 20 ]; then
-    echo "Expected 20 Egeblad ep3-20 instances, found ${#instances[@]}" >&2
+    echo "Expected 20 Egeblad ep3-40 instances, found ${#instances[@]}" >&2
     exit 1
 fi
 if [[ ! "${SLURM_ARRAY_TASK_ID}" =~ ^[0-9]+$ ]] || \
@@ -55,8 +56,14 @@ output = Path(sys.argv[2])
 threads = int(sys.argv[3])
 started = time.time()
 instance = exact.build_instance(path, value_mode="flat")
-if len(instance["boxes"]) != 20 or len(instance["containers"]) != 1:
-    raise ValueError(f"{path}: expected 20 boxes and one container")
+parts = path.stem.split("-")
+if len(parts) < 2 or not parts[1].isdigit():
+    raise ValueError(f"{path}: expected name like ep3-40-... to infer box count")
+expected_boxes = int(parts[1])
+if len(instance["boxes"]) != expected_boxes or len(instance["containers"]) != 1:
+    raise ValueError(
+        f"{path}: expected {expected_boxes} boxes and one container"
+    )
 
 # Keep only each box's input dimensions so all model and heuristic code
 # operates on the original orientation.
@@ -71,7 +78,7 @@ if errors:
 
 model = exact.build_model(instance, compat, warm_start=warm_start, verbose=True)
 model.Params.Threads = threads
-model.Params.TimeLimit = 85800
+model.Params.TimeLimit = 3600
 model.Params.MIPGap = 0
 model.Params.MIPGapAbs = 0
 model.Params.Symmetry = 2
