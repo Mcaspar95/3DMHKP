@@ -1,0 +1,54 @@
+MINIM4 BENCHMARK / FINAL RESULTS
+60-box rotation results
+Egeblad-Pisinger EP3 | 20 instances | Up to six axis-aligned orientations
+2 / 20
+proven optimal
+10.52%
+mean remaining gap
+18
+one-hour timeouts
+Historical reference: The two 2009 columns use fixed orientations. Those upper bounds do not bound the rotation-enabled
+problem. They are included for context, not as a like-for-like solver comparison.
+Instance 2009 best
+fixed
+2009 UB
+fixed
+Run best
+rotations
+Run UB
+rotations Gap Proven
+optimal Runtime
+C-C-50 252,584 373,341 252,584 273,059 8.11% No 1h limit
+C-C-90 499,572 534,168 499,572 534,168 6.93% No 1h limit
+C-R-50 224,875 229,567 224,950 224,950 0.00% Yes 5.05s
+C-R-90 384,302 415,339 386,124 407,060 5.42% No 1h limit
+D-C-50 65,502 75,732 85,068 89,976 5.77% No 1h limit
+D-C-90 105,540 115,968 105,600 105,600 0.00% Yes 16.99s
+D-R-50 49,011 58,185 52,542 56,227 7.01% No 1h limit
+D-R-90 67,202 74,464 71,073 73,109 2.86% No 1h limit
+F-C-50 467,730 517,890 479,700 522,640 8.95% No 1h limit
+F-C-90 540,732 616,504 554,108 642,192 15.90% No 1h limit
+F-R-50 378,079 442,187 325,997 437,008 34.05% No 1h limit
+F-R-90 625,362 685,430 607,738 668,571 10.01% No 1h limit
+L-C-50 119,676 127,740 122,772 131,466 7.08% No 1h limit
+L-C-90 113,107 127,340 109,340 124,652 14.00% No 1h limit
+L-R-50 62,190 76,856 65,766 74,166 12.77% No 1h limit
+L-R-90 107,270 120,313 110,901 117,361 5.83% No 1h limit
+U-C-50 361,340 441,418 383,524 427,640 11.50% No 1h limit
+U-C-90 293,852 343,738 270,743 324,712 19.93% No 1h limit
+U-R-50 396,794 465,935 358,899 452,615 26.11% No 1h limit
+U-R-90 550,375 618,814 558,753 604,852 8.25% No 1h limit
+Reading the results: Instance prefix is ep3-60-. UB = upper bound. Green values are proven optima for this rotation-enabled
+model. Gap = 100(UB - best)/best; the mean includes all 20 cases. Largest gap: 34.05% (F-R-50); smallest unresolved: 2.86%
+(D-R-90).
+Method: Integrated integer-coordinate CP-SAT geometry with the original full bound stack and shared orientation choices.
+OR-Tools 9.15.6755; seed 0; one solver worker per instance. Fresh greedy starts and volume bounds. Each 3,600-second
+budget includes initialization and model construction. Runtime is per-instance elapsed time.
+Hardware and completion: Mac mini M4, 16 GiB RAM. At most 1 genuinely rotating instances ran concurrently under the
+fixed memory-credit policy. Phase completed 30 Nov 2026, 01:04 UTC. All 20 final and 20 starting packings passed local
+integer geometry and profit checks.
+Reference: Egeblad and Pisinger (2009), Heuristic approaches for the two- and three-dimensional knapsack packing problem,
+COR 36, 1026-1049, Table 8. Historical raw Best and Bound columns. doi:10.1016/j.cor.2007.12.004.
+Evidence: experiments/minim4_rotations_all_collected_20261130/ contains the frozen sources, inputs, logs, packings,
+checksum manifest, validation results and report CSV. These are results of this run; no current literature ranking is claimed.
+miniM4 | EP3 rotations | Final results | 30 Nov 2026 4

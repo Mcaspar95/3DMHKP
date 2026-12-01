@@ -1,0 +1,189 @@
+#!/bin/bash -l
+#SBATCH -J 2DKP-Beasley-SA
+#SBATCH --array=0-209
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=8G
+#SBATCH --time=00:10:00
+#SBATCH --mail-type=END,FAIL
+#SBATCH --constraint="XEON_E5_2637v3"
+
+set -euo pipefail
+source /home/mcaspar/3DPCPTP/bin/activate
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1
+export PYTHONDONTWRITEBYTECODE=1
+
+cd "${SLURM_SUBMIT_DIR}"
+
+if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
+    python3 - <<'PY'
+import json
+from pathlib import Path
+
+INSTANCE_COUNT = 210
+results_dir = Path(__import__("os").environ["BEASLEY_RESULT_DIR"])
+results = []
+missing = []
+for i in range(1, INSTANCE_COUNT + 1):
+    path = results_dir / f"ngcutfs1-{i:03}.json"
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("instance") != i:
+            raise ValueError(f"{path}: wrong instance number")
+        results.append(data)
+    else:
+        missing.append(i)
+
+comparable = [r for r in results if r.get("one_dimensional_deviation_percent") is not None]
+optimal = [r for r in results if r.get("proven_optimal")]
+timed = [r for r in results if r.get("best_found_seconds") is not None]
+
+summary = {
+    "instances_expected": INSTANCE_COUNT,
+    "results_present": len(results),
+    "missing_instances": missing,
+    "proven_optimal_against_1d_bound": len(optimal),
+    "average_1d_deviation_percent": (
+        sum(r["one_dimensional_deviation_percent"] for r in comparable) / len(comparable)
+        if comparable else None
+    ),
+    "average_runtime_seconds": (
+        sum(r["runtime_seconds"] for r in results) / len(results)
+        if results else None
+    ),
+    "time_to_best_count": len(timed),
+    "average_time_to_best_seconds": (
+        sum(r["best_found_seconds"] for r in timed) / len(timed)
+        if timed else None
+    ),
+}
+
+results_dir.mkdir(parents=True, exist_ok=True)
+output = results_dir / "summary.json"
+output.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+print(json.dumps(summary, indent=2))
+if missing:
+    raise SystemExit("Some instance results are missing; summary is incomplete")
+PY
+    exit
+fi
+
+export BEASLEY_RESULT_DIR="${SLURM_SUBMIT_DIR}/results_Beasley2D_SA/${SLURM_ARRAY_JOB_ID}"
+if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
+    sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
+        --job-name=2DKP-Beasley-SA-summary --array=0 \
+        --ntasks=1 --cpus-per-task=1 --mem=2G --time=00:10:00 \
+        --export=ALL,BEASLEY_SUMMARIZE=1 \
+        "${SLURM_SUBMIT_DIR}/slurm_beasley2d_SA.sbatch" \
+        || echo "Summary submission failed; run summary manually from ${BEASLEY_RESULT_DIR}" >&2
+fi
+
+python3 - <<'PY'
+import importlib.util
+import json
+import os
+import random
+import tempfile
+import time
+from argparse import Namespace
+from pathlib import Path
+
+import beasley2d_opt
+
+BASE = Path(os.environ["SLURM_SUBMIT_DIR"])
+results_dir = Path(os.environ["BEASLEY_RESULT_DIR"])
+instance_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
+if not 0 <= instance_id < 210:
+    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 209]")
+
+spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
+sa = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sa)
+
+instances = beasley2d_opt.read_instances(beasley2d_opt.INSTANCE_FILE)
+width, height, items = instances[instance_id]
+
+by_type = {}
+for item in items:
+    key = (item["id"], item["width"], item["height"], item["profit"])
+    by_type[key] = by_type.get(key, 0) + 1
+
+with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
+    tmp_path = Path(tmp) / f"ngcutfs1-{instance_id + 1:03}.txt"
+    with tmp_path.open("w", encoding="utf-8") as handle:
+        handle.write("#! value-mode: flat\n")
+        handle.write("BOXES\n")
+        for (type_id, box_w, box_h, profit), count in sorted(by_type.items()):
+            handle.write(f"{type_id + 1} {count} {box_w} {box_h} 1 {profit}\n")
+        handle.write("CONTAINERS\n")
+        handle.write(f"1 1 {width} {height} 1\n")
+
+    seed = 10_000_000 + instance_id
+    random.seed(seed)
+    started = time.monotonic()
+
+    args = Namespace(
+        instances=None,
+        instance_dir=BASE / "Mohanty",
+        instance_files=[tmp_path],
+        time_limit=30.0,
+        max_iterations=sa.MAX_ITERATIONS,
+        t_init=sa.T_INIT,
+        t_init_fraction=sa.T_INIT_FRACTION,
+        alpha=sa.ALPHA,
+        t_min=sa.T_MIN,
+        reheat_threshold=sa.REHEAT_THRESHOLD,
+        reheat_fraction=sa.REHEAT_FRACTION,
+        schedule=sa.SCHEDULE,
+        no_calibrate=False,
+        reheat_decay=sa.REHEAT_DECAY,
+        ep_limit=sa.EP_LIMIT,
+        seed=seed,
+        value_mode="flat",
+        greedy_only=False,
+        tag="beasley2d-SA-30s",
+        results_dir=results_dir,
+        no_report=True,
+        quiet=True,
+        command=(
+            "slurm_beasley2d_SA.sbatch -> 3DMHKP-SA.solve_instance "
+            "(converted Beasley 2D instance)"
+        ),
+    )
+
+    result = sa.solve_instance(tmp_path, args)
+    runtime = time.monotonic() - started
+
+bound = result["kp_bound"]
+value = result["value"]
+gap_percent = (100.0 * (bound - value) / bound) if bound else None
+
+output = {
+    "instance": instance_id + 1,
+    "source": "Beasley/ngcutfs1",
+    "source_file": str(beasley2d_opt.INSTANCE_FILE),
+    "instance_name": f"ngcutfs1-{instance_id + 1:03}",
+    "container": [width, height],
+    "item_count": len(items),
+    "allow_rotations": True,
+    "status": "optimal" if result.get("optimal") else "not_proven",
+    "proven_optimal": bool(result.get("optimal")),
+    "value": value,
+    "one_dimensional_optimum": bound,
+    "one_dimensional_deviation_percent": gap_percent,
+    "continuous_bound": result.get("ck_bound"),
+    "runtime_seconds": runtime,
+    "best_found_seconds": result.get("sa", {}).get("best_time"),
+    "iterations": result.get("sa", {}).get("iterations"),
+    "seed": seed,
+    "time_limit_seconds": 30.0,
+}
+
+results_dir.mkdir(parents=True, exist_ok=True)
+out_path = results_dir / f"ngcutfs1-{instance_id + 1:03}.json"
+out_path.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+print(f"Result written to {out_path}", flush=True)
+PY
