@@ -17,6 +17,7 @@ export NUMEXPR_NUM_THREADS=1
 export PYTHONDONTWRITEBYTECODE=1
 
 cd "${SLURM_SUBMIT_DIR}"
+: "${BEASLEY_RESULT_DIR:=${SLURM_SUBMIT_DIR}/results_Beasley2D_SA_nrot/${SLURM_ARRAY_JOB_ID}}"
 
 if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
     python3 - <<'PY'
@@ -75,7 +76,7 @@ PY
     exit
 fi
 
-export BEASLEY_RESULT_DIR="${SLURM_SUBMIT_DIR}/results_Beasley2D_SA_nrot/${SLURM_ARRAY_JOB_ID}"
+mkdir -p "${BEASLEY_RESULT_DIR}"
 if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
     sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
         --job-name=2DKP-Beasley-SA-nrot-summary --array=0 \

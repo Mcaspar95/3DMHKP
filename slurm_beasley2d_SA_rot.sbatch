@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #SBATCH -J 2DKP-Beasley-SA
-#SBATCH --array=0-209
+#SBATCH --array=0-409
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8G
@@ -17,32 +17,37 @@ export NUMEXPR_NUM_THREADS=1
 export PYTHONDONTWRITEBYTECODE=1
 
 cd "${SLURM_SUBMIT_DIR}"
+: "${BEASLEY_RESULT_DIR:=${SLURM_SUBMIT_DIR}/results_Beasley2D_SA/${SLURM_ARRAY_JOB_ID}}"
 
 if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
     python3 - <<'PY'
 import json
 from pathlib import Path
 
-INSTANCE_COUNT = 210
+SETS = ("ngcutfs2", "ngcutfs3")
+INSTANCES_PER_SET = 205
+EXPECTED_COUNT = len(SETS) * INSTANCES_PER_SET
 results_dir = Path(__import__("os").environ["BEASLEY_RESULT_DIR"])
 results = []
 missing = []
-for i in range(1, INSTANCE_COUNT + 1):
-    path = results_dir / f"ngcutfs1-{i:03}.json"
-    if path.exists():
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if data.get("instance") != i:
-            raise ValueError(f"{path}: wrong instance number")
-        results.append(data)
-    else:
-        missing.append(i)
+for set_name in SETS:
+    for i in range(1, INSTANCES_PER_SET + 1):
+        stem = f"{set_name}-{i:03}"
+        path = results_dir / f"{stem}.json"
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data.get("instance_name") != stem:
+                raise ValueError(f"{path}: wrong instance name {data.get('instance_name')!r}")
+            results.append(data)
+        else:
+            missing.append(stem)
 
 comparable = [r for r in results if r.get("one_dimensional_deviation_percent") is not None]
 optimal = [r for r in results if r.get("proven_optimal")]
 timed = [r for r in results if r.get("best_found_seconds") is not None]
 
 summary = {
-    "instances_expected": INSTANCE_COUNT,
+    "instances_expected": EXPECTED_COUNT,
     "results_present": len(results),
     "missing_instances": missing,
     "proven_optimal_against_1d_bound": len(optimal),
@@ -71,13 +76,13 @@ PY
     exit
 fi
 
-export BEASLEY_RESULT_DIR="${SLURM_SUBMIT_DIR}/results_Beasley2D_SA/${SLURM_ARRAY_JOB_ID}"
+mkdir -p "${BEASLEY_RESULT_DIR}"
 if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
     sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
         --job-name=2DKP-Beasley-SA-summary --array=0 \
         --ntasks=1 --cpus-per-task=1 --mem=2G --time=00:10:00 \
         --export=ALL,BEASLEY_SUMMARIZE=1 \
-        "${SLURM_SUBMIT_DIR}/slurm_beasley2d_SA.sbatch" \
+    "${SLURM_SUBMIT_DIR}/slurm_beasley2d_SA_rot.sbatch" \
         || echo "Summary submission failed; run summary manually from ${BEASLEY_RESULT_DIR}" >&2
 fi
 
@@ -96,15 +101,23 @@ import beasley2d_opt
 BASE = Path(os.environ["SLURM_SUBMIT_DIR"])
 results_dir = Path(os.environ["BEASLEY_RESULT_DIR"])
 instance_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
-if not 0 <= instance_id < 210:
-    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 209]")
+if not 0 <= instance_id < 410:
+    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 409]")
+
+instances_per_set = 205
+set_name = "ngcutfs2" if instance_id < instances_per_set else "ngcutfs3"
+local_id = instance_id if instance_id < instances_per_set else instance_id - instances_per_set
+instance_stem = f"{set_name}-{local_id + 1:03}"
 
 spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
 sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
 
-instances = beasley2d_opt.read_instances(beasley2d_opt.INSTANCE_FILE)
-width, height, items = instances[instance_id]
+instance_file = BASE / "Beasley" / f"{set_name}.txt"
+instances = beasley2d_opt.read_instances(instance_file)
+if len(instances) < instances_per_set:
+    raise SystemExit(f"{instance_file}: expected at least {instances_per_set} instances, found {len(instances)}")
+width, height, items = instances[local_id]
 
 by_type = {}
 for item in items:
@@ -112,7 +125,7 @@ for item in items:
     by_type[key] = by_type.get(key, 0) + 1
 
 with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
-    tmp_path = Path(tmp) / f"ngcutfs1-{instance_id + 1:03}.txt"
+    tmp_path = Path(tmp) / f"{instance_stem}.txt"
     with tmp_path.open("w", encoding="utf-8") as handle:
         handle.write("#! value-mode: flat\n")
         handle.write("BOXES\n")
@@ -149,7 +162,7 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
         no_report=True,
         quiet=True,
         command=(
-            "slurm_beasley2d_SA.sbatch -> 3DMHKP-SA.solve_instance "
+            "slurm_beasley2d_SA_rot.sbatch -> 3DMHKP-SA.solve_instance "
             "(converted Beasley 2D instance)"
         ),
     )
@@ -162,10 +175,10 @@ value = result["value"]
 gap_percent = (100.0 * (bound - value) / bound) if bound else None
 
 output = {
-    "instance": instance_id + 1,
-    "source": "Beasley/ngcutfs1",
-    "source_file": str(beasley2d_opt.INSTANCE_FILE),
-    "instance_name": f"ngcutfs1-{instance_id + 1:03}",
+    "instance": local_id + 1,
+    "source": f"Beasley/{set_name}",
+    "source_file": str(instance_file),
+    "instance_name": instance_stem,
     "container": [width, height],
     "item_count": len(items),
     "allow_rotations": True,
@@ -183,7 +196,7 @@ output = {
 }
 
 results_dir.mkdir(parents=True, exist_ok=True)
-out_path = results_dir / f"ngcutfs1-{instance_id + 1:03}.json"
+out_path = results_dir / f"{instance_stem}.json"
 out_path.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 print(f"Result written to {out_path}", flush=True)
 PY
