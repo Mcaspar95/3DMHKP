@@ -68,6 +68,15 @@ time-limited incumbents and identifies incomplete results. The paper's Table 3
 time measures time to the best heuristic solution, so exact-solver times are
 not directly comparable.
 
+## Beasley 2D simulated annealing
+
+Submit `sbatch slurm_beasley2d_SA.sbatch` for fixed-orientation packings of
+the 210 `ngcutfs1` instances. Each task runs SA for 30 seconds; results and
+a dependent summary are written to `results_Beasley2D_SA_nrot/<array-job-id>/`.
+The summary reports mean deviation from the integral 1D knapsack bound and
+average time to the best solution. Matching the bound proves optimality;
+other SA solutions are not necessarily optimal.
+
 ## CS instances
 
 Submit `slurm_cs.sbatch` from the repository root to run one SA task per CS
