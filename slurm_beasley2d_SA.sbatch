@@ -1,5 +1,5 @@
 #!/bin/bash -l
-#SBATCH -J 2DKP-Beasley-SA
+#SBATCH -J 2DKP-Beasley-SA-nrot
 #SBATCH --array=0-209
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
@@ -71,10 +71,10 @@ PY
     exit
 fi
 
-export BEASLEY_RESULT_DIR="${SLURM_SUBMIT_DIR}/results_Beasley2D_SA/${SLURM_ARRAY_JOB_ID}"
+export BEASLEY_RESULT_DIR="${SLURM_SUBMIT_DIR}/results_Beasley2D_SA_nrot/${SLURM_ARRAY_JOB_ID}"
 if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
     sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
-        --job-name=2DKP-Beasley-SA-summary --array=0 \
+        --job-name=2DKP-Beasley-SA-nrot-summary --array=0 \
         --ntasks=1 --cpus-per-task=1 --mem=2G --time=00:10:00 \
         --export=ALL,BEASLEY_SUMMARIZE=1 \
         "${SLURM_SUBMIT_DIR}/slurm_beasley2d_SA.sbatch" \
@@ -144,7 +144,7 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
         seed=seed,
         value_mode="flat",
         greedy_only=False,
-        tag="beasley2d-SA-30s",
+        tag="beasley2d-SA-nrot-30s",
         results_dir=results_dir,
         no_report=True,
         quiet=True,
@@ -154,8 +154,11 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
         ),
     )
 
-    result = sa.solve_instance(tmp_path, args)
+    result = sa.solve_instance(tmp_path, args, allow_rotations=False)
     runtime = time.monotonic() - started
+
+if result["verification"] != "ok":
+    raise ValueError(f"SA packing failed verification: {result['verification']}")
 
 bound = result["kp_bound"]
 value = result["value"]
@@ -168,7 +171,7 @@ output = {
     "instance_name": f"ngcutfs1-{instance_id + 1:03}",
     "container": [width, height],
     "item_count": len(items),
-    "allow_rotations": True,
+    "allow_rotations": False,
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,

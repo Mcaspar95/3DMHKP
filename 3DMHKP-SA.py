@@ -339,7 +339,7 @@ def _warn_on_value_mode(path, value_mode):
               file=sys.stderr)
 
 
-def build_instance(path, value_mode="volume"):
+def build_instance(path, value_mode="volume", allow_rotations=True):
     """Expand box/container types into individual items and containers.
 
     The value model is the one verified in 3DMHKP.py: v_i = c_i * vol_i
@@ -358,7 +358,8 @@ def build_instance(path, value_mode="volume"):
                 "dims": bt["dims"],
                 "vol": vol,
                 "value": value,
-                "orientations": unique_orientations(l, w, h),
+                "orientations": (unique_orientations(l, w, h) if allow_rotations
+                                 else [(l, w, h)]),
             })
 
     containers = []
@@ -1322,8 +1323,9 @@ def write_report(path, inst, placement, result):
 # =========================================================================
 # Driver
 # =========================================================================
-def solve_instance(path, args):
-    inst = build_instance(path, value_mode=args.value_mode)
+def solve_instance(path, args, allow_rotations=True):
+    inst = build_instance(path, value_mode=args.value_mode,
+                          allow_rotations=allow_rotations)
     _warn_on_value_mode(path, args.value_mode)
 
     n_boxes = len(inst["boxes"])
