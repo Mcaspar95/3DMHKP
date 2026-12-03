@@ -134,10 +134,30 @@ sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
 
 move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "baseline")
-if move_profile == "2opt":
-    sa.MOVE_WEIGHTS["2opt"] = 1.0
-elif move_profile != "baseline":
-    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be baseline or 2opt")
+base_weights = dict(sa.MOVE_WEIGHTS)
+profile_weights = {
+    "baseline": None,
+    "2opt": {
+        **base_weights,
+        "2opt": 1.0,
+    },
+    "tuned": {
+        **base_weights,
+        "relocate": 0,
+        "swap": 0,
+        "2opt": 1,
+        "promote": 1,
+        "demote": 1,
+        "orient": 0.0,
+        "container": 0.0,
+    },
+}
+if move_profile not in profile_weights:
+    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be baseline, 2opt or tuned")
+selected_weights = profile_weights[move_profile]
+if selected_weights is not None:
+    sa.MOVE_WEIGHTS.clear()
+    sa.MOVE_WEIGHTS.update(selected_weights)
 
 instance_file = BASE / "Beasley" / f"{set_name}.txt"
 instances = beasley2d_opt.read_instances(instance_file)
