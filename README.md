@@ -71,8 +71,8 @@ not directly comparable.
 ## Beasley 2D simulated annealing
 
 Submit `sbatch slurm_beasley2d_SA.sbatch` for fixed-orientation packings of
-the 210 `ngcutfs2` and 210 `ngcutfs3` instances. Each task runs SA for
-30 seconds; results and a dependent summary are written to
+the 210 instances in each of `ngcutfs1`, `ngcutfs2` and `ngcutfs3`. Each task
+runs SA for 30 seconds; results and a dependent summary are written to
 `results_Beasley2D_SA_nrot/<array-job-id>/`.
 The summary reports mean deviation from the integral 1D knapsack bound and
 average time to the best solution. Matching the bound proves optimality;
@@ -81,10 +81,19 @@ Move sampling draws at most 12 candidates without shuffling the entire list;
 random seeds do not reproduce the search trajectories of older versions.
 
 Submit `sbatch slurm_beasley2d_SA_rot.sbatch` to run the 210 instances in
-each of `ngcutfs1`, `ngcutfs2` and `ngcutfs3` with rotations enabled. Tasks
-0-209 run `ngcutfs2`, 210-419 run `ngcutfs3`, and 420-629 run `ngcutfs1`.
+each of `ngcutfs1`, `ngcutfs2` and `ngcutfs3` with rotations enabled. In
+both jobs, tasks 0-209 run `ngcutfs2`, 210-419 run `ngcutfs3`, and 420-629
+run `ngcutfs1`.
 Results and a dependent summary are written to
 `results_Beasley2D_SA/<array-job-id>/`.
+
+Both jobs support an experimental 2-opt move profile, for example:
+`BEASLEY_SA_MOVE_PROFILE=2opt sbatch slurm_beasley2d_SA.sbatch`.
+The default `baseline` profile preserves the existing moves. Each result
+records the profile, move weights and seed. Set `BEASLEY_SA_SEED_OFFSET` to
+an integer to try another seed; use the same offset for paired baseline and
+2-opt jobs. Compare multiple seeds with the same time budget before drawing
+conclusions.
 
 Both Beasley jobs use the C decoder by default. Compile it on the cluster
 before submitting a job:

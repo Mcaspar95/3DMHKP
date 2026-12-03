@@ -133,6 +133,12 @@ spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
 sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
 
+move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "baseline")
+if move_profile == "2opt":
+    sa.MOVE_WEIGHTS["2opt"] = 1.0
+elif move_profile != "baseline":
+    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be baseline or 2opt")
+
 instance_file = BASE / "Beasley" / f"{set_name}.txt"
 instances = beasley2d_opt.read_instances(instance_file)
 if len(instances) < instances_per_set:
@@ -154,7 +160,11 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
         handle.write("CONTAINERS\n")
         handle.write(f"1 1 {width} {height} 1\n")
 
-    seed = 10_000_000 + instance_id
+    try:
+        seed_offset = int(os.environ.get("BEASLEY_SA_SEED_OFFSET", "0"))
+    except ValueError:
+        raise SystemExit("BEASLEY_SA_SEED_OFFSET must be an integer") from None
+    seed = 10_000_000 + instance_id + seed_offset
     random.seed(seed)
     started = time.monotonic()
 
@@ -206,6 +216,8 @@ output = {
     "item_count": len(items),
     "allow_rotations": True,
     "decoder": "c" if os.environ.get("SA_2D_DECODER_LIBRARY") else "python",
+    "move_profile": move_profile,
+    "move_weights": result["sa"]["move_weights"],
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,
