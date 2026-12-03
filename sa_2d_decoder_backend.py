@@ -61,6 +61,16 @@ class Decoder:
             ctypes.POINTER(ctypes.c_int32), ctypes.POINTER(ctypes.c_int32),
             ctypes.c_int32, ctypes.POINTER(_Result), ctypes.POINTER(ctypes.c_double)]
         self.decode_native.restype = ctypes.c_int32
+        self.extra_args = ()
+        if inst.get("contact_points", 1) > 1:
+            try:
+                contact_decode = self.library.decode_2d_contact
+            except AttributeError as exc:
+                raise RuntimeError(f"Rebuild {library_path} from sa_2d_decoder.c for contact scoring") from exc
+            contact_decode.argtypes = self.decode_native.argtypes + [ctypes.c_int32]
+            contact_decode.restype = ctypes.c_int32
+            self.decode_native = contact_decode
+            self.extra_args = (inst["contact_points"],)
 
     def decode(self, sol, ep_limit):
         if sol["cont_order"] != [0]:
@@ -74,7 +84,7 @@ class Decoder:
         count = self.decode_native(
             self.n, self.ntypes, self.width, self.height, self.boxes,
             self.orientations, order, preferences, limit, self.results,
-            ctypes.byref(value))
+            ctypes.byref(value), *self.extra_args)
         if count < 0:
             raise RuntimeError(f"C decoder failed with status {count}")
         return {r.box: (0, r.orientation, (r.x, r.y, 0))

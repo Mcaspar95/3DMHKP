@@ -21,6 +21,25 @@ LIBRARY = os.environ.get("SA_2D_TEST_LIBRARY")
 
 @unittest.skipUnless(LIBRARY, "set SA_2D_TEST_LIBRARY to the compiled C decoder")
 class NativeDecoderTests(unittest.TestCase):
+    def test_contact_selection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "instance.txt"
+            sol = {"order": [0, 1], "orient": [0, 0], "cont_order": [0]}
+            for h, points, limit, expected in (
+                (3, 1, 0, (2, 0, 0)),  # first-fit
+                (3, 4, 0, (0, 2, 0)),  # left/top walls plus shared bottom edge
+                (3, 4, 1, (2, 0, 0)),  # EP scan limit still applies
+                (2, 4, 0, (2, 0, 0)),  # tied contact: bottom-left wins
+            ):
+                path.write_text(f"BOXES\n1 1 2 2 1 1\n2 1 2 {h} 1 1\nCONTAINERS\n1 1 6 5 1\n")
+                inst = sa.build_instance(path, value_mode="flat", allow_rotations=False,
+                                         contact_points=points)
+                native = Decoder(inst, LIBRARY)
+                placement, value = sa.decode(sol, inst, ep_limit=limit)
+                self.assertEqual(placement[1][2], expected)
+                self.assertEqual(sa.verify_placement(inst, placement), [])
+                self.assertEqual(native.decode(sol, limit), (placement, value))
+
     def test_library_name_does_not_shadow_python_wrapper(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "instance.txt"

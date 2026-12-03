@@ -340,13 +340,17 @@ def _warn_on_value_mode(path, value_mode):
               file=sys.stderr)
 
 
-def build_instance(path, value_mode="volume", allow_rotations=True):
+def build_instance(path, value_mode="volume", allow_rotations=True, contact_points=1):
     """Expand box/container types into individual items and containers.
 
     The value model is the one verified in 3DMHKP.py: v_i = c_i * vol_i
     reproduces Bortfeldt's (2000) published upper bounds exactly.
     """
     box_types, container_types = parse_instance(path)
+    if not 1 <= contact_points <= 2**31 - 1:
+        raise ValueError("contact_points must be a positive int32")
+    if contact_points > 1 and any(c["dims"][2] != 1 for c in container_types):
+        raise ValueError("contact scoring requires unit-height containers")
 
     boxes = []
     for bt in box_types:
@@ -380,6 +384,7 @@ def build_instance(path, value_mode="volume", allow_rotations=True):
         "box_types": box_types,
         "container_types": container_types,
         "value_mode": value_mode,
+        "contact_points": contact_points,
     }
     _precompute_fit_tables(inst)
     native_library = os.environ.get("SA_2D_DECODER_LIBRARY")
@@ -490,6 +495,16 @@ def knapsack01_bound(inst):
 # =========================================================================
 # Decoder: priority order -> feasible packing
 # =========================================================================
+def _contact_length(x, y, dx, dy, width, height, placed):
+    score = ((x == 0) + (x + dx == width)) * dy + ((y == 0) + (y + dy == height)) * dx
+    for bx, by, _, bw, bh, _ in placed:
+        if x + dx == bx or bx + bw == x:
+            score += max(0, min(y + dy, by + bh) - max(y, by))
+        if y + dy == by or by + bh == y:
+            score += max(0, min(x + dx, bx + bw) - max(x, bx))
+    return score
+
+
 def decode(sol, inst, ep_limit=EP_LIMIT):
     """Deepest-bottom-left extreme-point packer driven by the SA solution.
 
@@ -502,11 +517,9 @@ def decode(sol, inst, ep_limit=EP_LIMIT):
     Returns (placement, value), placement being box -> (container, orientation
     index into box["orientations"], (x, y, z)).
 
-    The `failed` set is what keeps this near-linear on the large instances:
-    within one container pass the free space only ever shrinks, so once a box
-    type has failed everywhere, every later box of that type must fail too and
-    is skipped in O(1). It is only recorded when the point scan was exhaustive —
-    under an ep_limit cap a failure is not conclusive.
+    In contact mode, compare the first contact_points feasible points by shared
+    edge length, retaining the earliest on ties. Exhaustive misses are cached
+    for the container pass; truncated scans are not cached.
     """
     native_decoder = inst.get("_native_2d_decoder")
     if native_decoder is not None:
@@ -528,7 +541,8 @@ def decode(sol, inst, ep_limit=EP_LIMIT):
         free_vol = container["vol"]
         points = [(0, 0, 0)]        # extreme points as (z, y, x), kept sorted
         placed = []                 # (x, y, z, dx, dy, dz)
-        failed = set()              # box types that no longer fit this container
+        failed = set()
+        contact_points = inst.get("contact_points", 1)
 
         for j in order:
             if j in placement:
@@ -547,6 +561,8 @@ def decode(sol, inst, ep_limit=EP_LIMIT):
             nr = len(orients)
             start = orient_pref[j] % nr
             hit = None
+            feasible = 0
+            best_score = -1
             truncated = False
 
             for scanned, (z, y, x) in enumerate(points):
@@ -566,10 +582,13 @@ def decode(sol, inst, ep_limit=EP_LIMIT):
                             ok = False
                             break
                     if ok:
-                        hit = (x, y, z, dx, dy, dz,
-                               box["orientations"].index(dims))
+                        score = _contact_length(x, y, dx, dy, L, W, placed) if contact_points > 1 else 0
+                        if score > best_score:
+                            best_score = score
+                            hit = (x, y, z, dx, dy, dz, box["orientations"].index(dims))
+                        feasible += 1
                         break
-                if hit is not None:
+                if feasible >= contact_points:
                     break
 
             if hit is None:
@@ -1332,7 +1351,8 @@ def write_report(path, inst, placement, result):
 # =========================================================================
 def solve_instance(path, args, allow_rotations=True):
     inst = build_instance(path, value_mode=args.value_mode,
-                          allow_rotations=allow_rotations)
+                          allow_rotations=allow_rotations,
+                          contact_points=getattr(args, "contact_points", 1))
     _warn_on_value_mode(path, args.value_mode)
 
     n_boxes = len(inst["boxes"])

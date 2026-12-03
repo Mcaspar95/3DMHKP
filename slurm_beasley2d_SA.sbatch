@@ -3,7 +3,7 @@
 #SBATCH --array=0-629
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=8G
+#SBATCH --mem=2G
 #SBATCH --time=00:10:00
 #SBATCH --mail-type=END,FAIL
 #SBATCH --constraint="XEON_E5_2637v3"
@@ -144,8 +144,8 @@ profile_weights = {
     "tuned": {
         **base_weights,
         "relocate": 0,
-        "swap": 0,
-        "2opt": 1,
+        "swap": 0.25,
+        "2opt": 0.25,
         "promote": 1,
         "demote": 1,
         "orient": 0.0,
@@ -186,11 +186,17 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
     random.seed(seed)
     started = time.monotonic()
 
+    # 1 reproduces first-fit; larger values compare the first N feasible points.
+    try:
+        contact_points = int(os.environ.get("BEASLEY_SA_CONTACT_POINTS", "4"))
+    except ValueError:
+        raise SystemExit("BEASLEY_SA_CONTACT_POINTS must be a positive integer") from None
     args = Namespace(
+        contact_points=contact_points,
         instances=None,
         instance_dir=BASE / "Mohanty",
         instance_files=[tmp_path],
-        time_limit=30.0,
+        time_limit=50.0,
         max_iterations=sa.MAX_ITERATIONS,
         t_init=sa.T_INIT,
         t_init_fraction=sa.T_INIT_FRACTION,
@@ -233,6 +239,8 @@ output = {
     "container": [width, height],
     "item_count": len(items),
     "allow_rotations": False,
+    "placement_rule": "first_fit" if contact_points == 1 else "max_contact",
+    "contact_points": contact_points,
     "decoder": "c" if os.environ.get("SA_2D_DECODER_LIBRARY") else "python",
     "move_profile": move_profile,
     "move_weights": result["sa"]["move_weights"],

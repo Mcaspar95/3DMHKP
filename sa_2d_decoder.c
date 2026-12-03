@@ -26,10 +26,16 @@ typedef struct {
     int64_t x, y;
 } Result;
 
-int decode_2d(int32_t n, int32_t ntypes, int64_t width, int64_t height,
+static int64_t overlap(int64_t a, int64_t b, int64_t c, int64_t d)
+{
+    int64_t length = (b < d ? b : d) - (a > c ? a : c);
+    return length > 0 ? length : 0;
+}
+
+int decode_2d_contact(int32_t n, int32_t ntypes, int64_t width, int64_t height,
               const Box *boxes, const Orientation *orientations,
               const int32_t *order, const int32_t *preferences, int32_t ep_limit,
-              Result *results, double *value)
+              Result *results, double *value, int32_t contact_points)
 {
     Point *points = malloc((2 * (size_t)n + 1) * sizeof(*points));
     Placed *placed = malloc(((size_t)n + 1) * sizeof(*placed));
@@ -49,14 +55,15 @@ int decode_2d(int32_t n, int32_t ntypes, int64_t width, int64_t height,
         if (j < 0 || j >= n) { status = -2; break; }
         const Box *box = &boxes[j];
         int32_t t = box->type;
-        if (packed[j] || failed[t]) continue;
-        if (!box->orient_count) { failed[t] = 1; continue; }
+        if (packed[j] || failed[t] || !box->orient_count) continue;
         if (box->volume > free_volume) continue;
 
         int32_t start = preferences[j] % box->orient_count;
         if (start < 0) start += box->orient_count;
         int32_t hit_point = -1, hit_orientation = -1, truncated = 0;
-        for (int32_t p = 0; p < npoints && hit_point < 0; ++p) {
+        int32_t feasible = 0;
+        int64_t best_score = -1;
+        for (int32_t p = 0; p < npoints && feasible < contact_points; ++p) {
             if (ep_limit && p >= ep_limit) { truncated = 1; break; }
             int64_t x = points[p].x, y = points[p].y;
             for (int32_t i = 0; i < box->orient_count; ++i) {
@@ -72,7 +79,24 @@ int decode_2d(int32_t n, int32_t ntypes, int64_t width, int64_t height,
                         break;
                     }
                 }
-                if (ok) { hit_point = p; hit_orientation = r; break; }
+                if (!ok) continue;
+                int64_t score = 0;
+                if (contact_points > 1) {
+                    score = ((x == 0) + (x + dx == width)) * dy
+                          + ((y == 0) + (y + dy == height)) * dx;
+                    for (int32_t q = 0; q < nplaced; ++q) {
+                        Placed b = placed[q];
+                        if (x + dx == b.x || b.x + b.width == x)
+                            score += overlap(y, y + dy, b.y, b.y + b.height);
+                        if (y + dy == b.y || b.y + b.height == y)
+                            score += overlap(x, x + dx, b.x, b.x + b.width);
+                    }
+                }
+                if (score > best_score) {
+                    best_score = score; hit_point = p; hit_orientation = r;
+                }
+                ++feasible;
+                break; /* retain first feasible orientation at this point */
             }
         }
         if (hit_point < 0) {
@@ -121,4 +145,13 @@ int decode_2d(int32_t n, int32_t ntypes, int64_t width, int64_t height,
     if (!status) status = nplaced;
     free(points); free(placed); free(failed); free(packed);
     return status;
+}
+
+int decode_2d(int32_t n, int32_t ntypes, int64_t width, int64_t height,
+              const Box *boxes, const Orientation *orientations,
+              const int32_t *order, const int32_t *preferences, int32_t ep_limit,
+              Result *results, double *value)
+{
+    return decode_2d_contact(n, ntypes, width, height, boxes, orientations, order,
+                             preferences, ep_limit, results, value, 1);
 }
