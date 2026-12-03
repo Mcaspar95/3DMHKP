@@ -172,7 +172,7 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
         instances=None,
         instance_dir=BASE / "Mohanty",
         instance_files=[tmp_path],
-        time_limit=30.0,
+        time_limit=50.0,
         max_iterations=sa.MAX_ITERATIONS,
         t_init=sa.T_INIT,
         t_init_fraction=sa.T_INIT_FRACTION,
@@ -218,6 +218,8 @@ output = {
     "decoder": "c" if os.environ.get("SA_2D_DECODER_LIBRARY") else "python",
     "move_profile": move_profile,
     "move_weights": result["sa"]["move_weights"],
+    "effective_move_weights": result["sa"]["effective_move_weights"],
+    "evaluated_neighbors_per_second": result["sa"]["evaluated_neighbors_per_second"],
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,
@@ -228,7 +230,7 @@ output = {
     "best_found_seconds": result.get("sa", {}).get("best_time"),
     "iterations": result.get("sa", {}).get("iterations"),
     "seed": seed,
-    "time_limit_seconds": 30.0,
+    "time_limit_seconds": args.time_limit,
 }
 
 results_dir.mkdir(parents=True, exist_ok=True)
