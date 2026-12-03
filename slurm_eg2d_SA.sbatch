@@ -42,11 +42,11 @@ if [[ ! "${SLURM_ARRAY_TASK_ID}" =~ ^[0-9]+$ ]] || \
 fi
 
 export EG2D_SA_RESULT_DIR="${SLURM_SUBMIT_DIR}/results_EG2D_SA/${SLURM_ARRAY_JOB_ID}"
-if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
+if [ "${SLURM_ARRAY_TASK_ID}" = "0" ] && [ "${EG2D_SA_SUMMARIZE:-0}" != "1" ]; then
     sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
         --job-name=2DKP-EG2D-SA-summary --array=0 \
         --ntasks=1 --cpus-per-task=1 --mem=2G --time=00:10:00 \
-        --export=ALL,EG2D_SA_SUMMARIZE=1 \
+        --export=ALL,EG2D_SA_SUMMARIZE=1,EG2D_SA_SUMMARY_DIR="${EG2D_SA_RESULT_DIR}" \
         "${SLURM_SUBMIT_DIR}/slurm_eg2d_SA.sbatch" \
         || echo "Summary submission failed; run summary manually in ${EG2D_SA_RESULT_DIR}" >&2
 fi
@@ -57,7 +57,7 @@ import json
 from pathlib import Path
 
 INSTANCE_COUNT = 80
-results_dir = Path(__import__("os").environ["EG2D_SA_RESULT_DIR"])
+results_dir = Path(__import__("os").environ["EG2D_SA_SUMMARY_DIR"])
 rows = sorted(p for p in results_dir.glob("ep2-*.json") if p.name != "summary.json")
 seen = {p.stem for p in rows}
 
@@ -152,7 +152,7 @@ with tempfile.TemporaryDirectory(prefix="eg2d_sa_") as tmp:
         instances=None,
         instance_dir=base / "Mohanty",
         instance_files=[tmp_path],
-        time_limit=60.0,
+        time_limit=600.0,
         max_iterations=sa.MAX_ITERATIONS,
         t_init=sa.T_INIT,
         t_init_fraction=sa.T_INIT_FRACTION,
@@ -199,8 +199,10 @@ row = {
     "runtime_seconds": result.get("runtime"),
     "best_found_seconds": result.get("sa", {}).get("best_time"),
     "iterations": result.get("sa", {}).get("iterations"),
+    "effective_move_weights": result.get("sa", {}).get("effective_move_weights"),
+    "evaluated_neighbors_per_second": result.get("sa", {}).get("evaluated_neighbors_per_second"),
     "seed": seed,
-    "time_limit_seconds": 60.0,
+    "time_limit_seconds": args.time_limit,
 }
 
 output_path.parent.mkdir(parents=True, exist_ok=True)
