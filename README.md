@@ -77,6 +77,10 @@ The summary reports mean deviation from the integral 1D knapsack bound and
 average time to the best solution. Matching the bound proves optimality;
 other SA solutions are not necessarily optimal.
 
+Submit `sbatch slurm_beasley2d_SA_rot.sbatch` to run the 210 `ngcutfs2` and
+210 `ngcutfs3` instances with rotations enabled. Results and a dependent
+summary are written to `results_Beasley2D_SA/<array-job-id>/`.
+
 ## CS instances
 
 Submit `slurm_cs.sbatch` from the repository root to run one SA task per CS

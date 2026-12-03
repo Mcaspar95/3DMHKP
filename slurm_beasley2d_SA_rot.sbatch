@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #SBATCH -J 2DKP-Beasley-SA
-#SBATCH --array=0-409
+#SBATCH --array=0-419
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8G
@@ -18,6 +18,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 cd "${SLURM_SUBMIT_DIR}"
 : "${BEASLEY_RESULT_DIR:=${SLURM_SUBMIT_DIR}/results_Beasley2D_SA/${SLURM_ARRAY_JOB_ID}}"
+export BEASLEY_RESULT_DIR
 
 if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
     python3 - <<'PY'
@@ -25,7 +26,7 @@ import json
 from pathlib import Path
 
 SETS = ("ngcutfs2", "ngcutfs3")
-INSTANCES_PER_SET = 205
+INSTANCES_PER_SET = 210
 EXPECTED_COUNT = len(SETS) * INSTANCES_PER_SET
 results_dir = Path(__import__("os").environ["BEASLEY_RESULT_DIR"])
 results = []
@@ -101,10 +102,10 @@ import beasley2d_opt
 BASE = Path(os.environ["SLURM_SUBMIT_DIR"])
 results_dir = Path(os.environ["BEASLEY_RESULT_DIR"])
 instance_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
-if not 0 <= instance_id < 410:
-    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 409]")
+if not 0 <= instance_id < 420:
+    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 419]")
 
-instances_per_set = 205
+instances_per_set = 210
 set_name = "ngcutfs2" if instance_id < instances_per_set else "ngcutfs3"
 local_id = instance_id if instance_id < instances_per_set else instance_id - instances_per_set
 instance_stem = f"{set_name}-{local_id + 1:03}"
