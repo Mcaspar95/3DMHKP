@@ -109,6 +109,12 @@ set `BEASLEY_SA_DECODER=python` in the submission environment. An existing
 `SA_2D_DECODER_LIBRARY` can override the default library path for C runs.
 The decoder rejects unsupported instances rather than silently changing the
 packing model. Both Beasley result JSON files record the decoder used.
+Rebuild the library after updating `sa_2d_decoder.c` to enable native scratch
+buffer reuse. The fixed-orientation launcher also records `effective_move_weights`
+(after removing impossible operators) and `evaluated_neighbors_per_second`
+((accepted + rejected) / elapsed SA seconds, excluding no-move draws from the
+numerator). Skipping impossible operators changes the random draw sequence, so
+the same seed need not reproduce a trajectory from an older solver version.
 To test the compiled decoder against Python, run
 `SA_2D_TEST_LIBRARY="$PWD/sa_2d_decoder.so" python -m unittest test_sa_2d_decoder`.
 

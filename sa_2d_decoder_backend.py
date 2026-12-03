@@ -1,6 +1,7 @@
 """Native decoder wrapper for single-container, unit-height instances."""
 
 import ctypes
+import weakref
 
 
 class _Box(ctypes.Structure):
@@ -53,6 +54,10 @@ class Decoder:
         self.boxes = (_Box * self.n)(*native_boxes)
         self.orientations = (_Orientation * len(native_orientations))(*native_orientations)
         self.results = (_Result * self.n)()
+        self.order = (ctypes.c_int32 * self.n)()
+        self.preferences = (ctypes.c_int32 * self.n)()
+        self.variable_preferences = any(b.orient_count > 1 for b in native_boxes)
+        self.value = ctypes.c_double()
         self.library = ctypes.CDLL(str(library_path))
         self.decode_native = self.library.decode_2d
         self.decode_native.argtypes = [
@@ -62,7 +67,23 @@ class Decoder:
             ctypes.c_int32, ctypes.POINTER(_Result), ctypes.POINTER(ctypes.c_double)]
         self.decode_native.restype = ctypes.c_int32
         self.extra_args = ()
-        if inst.get("contact_points", 1) > 1:
+        if hasattr(self.library, "decode_2d_workspace"):
+            create = self.library.create_2d_workspace
+            create.argtypes = [ctypes.c_int32, ctypes.c_int32]
+            create.restype = ctypes.c_void_p
+            release = self.library.free_2d_workspace
+            release.argtypes = [ctypes.c_void_p]
+            release.restype = None
+            workspace = create(self.n, self.ntypes)
+            if not workspace:
+                raise MemoryError("Could not allocate decoder workspace")
+            weakref.finalize(self, release, workspace)
+            decode = self.library.decode_2d_workspace
+            decode.argtypes = self.decode_native.argtypes + [ctypes.c_int32, ctypes.c_void_p]
+            decode.restype = ctypes.c_int32
+            self.decode_native = decode
+            self.extra_args = (inst.get("contact_points", 1), workspace)
+        elif inst.get("contact_points", 1) > 1:
             try:
                 contact_decode = self.library.decode_2d_contact
             except AttributeError as exc:
@@ -72,20 +93,28 @@ class Decoder:
             self.decode_native = contact_decode
             self.extra_args = (inst["contact_points"],)
 
-    def decode(self, sol, ep_limit):
+    def score(self, sol, ep_limit):
+        """Return value and count; result rows are valid until the next decode."""
         if sol["cont_order"] != [0]:
             raise ValueError("C decoder requires one container in the solution")
         if len(sol["order"]) != self.n or len(sol["orient"]) != self.n:
             raise ValueError("C decoder requires one order and preference per box")
-        order = (ctypes.c_int32 * self.n)(*sol["order"])
-        preferences = (ctypes.c_int32 * self.n)(*sol["orient"])
-        value = ctypes.c_double()
+        self.order[:] = sol["order"]
+        if self.variable_preferences:
+            self.preferences[:] = sol["orient"]
         limit = min(ep_limit, 2 * self.n + 1) if ep_limit > 0 else max(ep_limit, -1)
         count = self.decode_native(
             self.n, self.ntypes, self.width, self.height, self.boxes,
-            self.orientations, order, preferences, limit, self.results,
-            ctypes.byref(value), *self.extra_args)
+            self.orientations, self.order, self.preferences, limit, self.results,
+            ctypes.byref(self.value), *self.extra_args)
         if count < 0:
             raise RuntimeError(f"C decoder failed with status {count}")
+        return self.value.value, count
+
+    def packed_ids(self, count):
+        return {self.results[i].box for i in range(count)}
+
+    def decode(self, sol, ep_limit):
+        value, count = self.score(sol, ep_limit)
         return {r.box: (0, r.orientation, (r.x, r.y, 0))
-                for r in self.results[:count]}, value.value
+                for r in self.results[:count]}, value

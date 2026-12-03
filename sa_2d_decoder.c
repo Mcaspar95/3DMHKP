@@ -32,19 +32,46 @@ static int64_t overlap(int64_t a, int64_t b, int64_t c, int64_t d)
     return length > 0 ? length : 0;
 }
 
-int decode_2d_contact(int32_t n, int32_t ntypes, int64_t width, int64_t height,
+typedef struct {
+    int32_t n, ntypes;
+    Point *points;
+    Placed *placed;
+    unsigned char *failed, *packed;
+} Workspace;
+
+void free_2d_workspace(Workspace *w)
+{
+    if (!w) return;
+    free(w->points); free(w->placed); free(w->failed); free(w->packed); free(w);
+}
+
+Workspace *create_2d_workspace(int32_t n, int32_t ntypes)
+{
+    if (n < 0 || n > (INT32_MAX - 1) / 2 || ntypes < 0) return NULL;
+    Workspace *w = calloc(1, sizeof(*w));
+    if (!w) return NULL;
+    w->n = n; w->ntypes = ntypes;
+    w->points = calloc(2 * (size_t)n + 1, sizeof(Point));
+    w->placed = calloc((size_t)n + 1, sizeof(Placed));
+    w->failed = malloc((size_t)ntypes + 1);
+    w->packed = malloc((size_t)n + 1);
+    if (!w->points || !w->placed || !w->failed || !w->packed) {
+        free_2d_workspace(w); return NULL;
+    }
+    return w;
+}
+
+int decode_2d_workspace(int32_t n, int32_t ntypes, int64_t width, int64_t height,
               const Box *boxes, const Orientation *orientations,
               const int32_t *order, const int32_t *preferences, int32_t ep_limit,
-              Result *results, double *value, int32_t contact_points)
+              Result *results, double *value, int32_t contact_points, Workspace *w)
 {
-    Point *points = malloc((2 * (size_t)n + 1) * sizeof(*points));
-    Placed *placed = malloc(((size_t)n + 1) * sizeof(*placed));
-    unsigned char *failed = calloc((size_t)ntypes + 1, 1);
-    unsigned char *packed = calloc((size_t)n + 1, 1);
-    if (!points || !placed || !failed || !packed) {
-        free(points); free(placed); free(failed); free(packed);
-        return -1;
-    }
+    if (!w || n != w->n || ntypes != w->ntypes) return -1;
+    Point *points = w->points;
+    Placed *placed = w->placed;
+    unsigned char *failed = w->failed, *packed = w->packed;
+    memset(failed, 0, (size_t)ntypes + 1);
+    memset(packed, 0, (size_t)n + 1);
 
     int32_t npoints = 1, nplaced = 0, status = 0;
     int64_t free_volume = width * height;
@@ -143,7 +170,18 @@ int decode_2d_contact(int32_t n, int32_t ntypes, int64_t width, int64_t height,
         }
     }
     if (!status) status = nplaced;
-    free(points); free(placed); free(failed); free(packed);
+    return status;
+}
+
+int decode_2d_contact(int32_t n, int32_t ntypes, int64_t width, int64_t height,
+              const Box *boxes, const Orientation *orientations,
+              const int32_t *order, const int32_t *preferences, int32_t ep_limit,
+              Result *results, double *value, int32_t contact_points)
+{
+    Workspace *w = create_2d_workspace(n, ntypes);
+    int status = decode_2d_workspace(n, ntypes, width, height, boxes, orientations,
+        order, preferences, ep_limit, results, value, contact_points, w);
+    free_2d_workspace(w);
     return status;
 }
 

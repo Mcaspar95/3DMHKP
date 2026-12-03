@@ -206,7 +206,7 @@ def default_reheat_threshold(alpha):
 
 
 def calibrate_t_init(sol, inst, samples=CALIBRATE_SAMPLES, ep_limit=EP_LIMIT,
-                     target_accept=TARGET_ACCEPT_INITIAL):
+                     target_accept=TARGET_ACCEPT_INITIAL, move_pool=None):
     """Estimate T0 from the objective deltas this instance actually produces.
 
     Draws random neighbours of `sol`, keeps the worsening ones, and inverts the
@@ -226,16 +226,20 @@ def calibrate_t_init(sol, inst, samples=CALIBRATE_SAMPLES, ep_limit=EP_LIMIT,
     Returns (None, None, 0) when no worsening draw is found, leaving the caller
     to fall back to the f(S_0) fraction.
     """
-    probe = copy_solution(sol)
+    native = inst.get("_native_2d_decoder")
+    if move_pool is None:
+        move_pool = _move_pool(inst, MOVE_WEIGHTS)
     base = sol["value"]
     deltas = []
     for _ in range(samples):
-        move = sample_random_move(probe, inst)
+        move = sample_random_move(sol, inst, pool=move_pool)
         if move is None:
             continue
-        trial = copy_solution(probe)
+        trial = _copy_inputs(sol)
         apply_move(trial, move, inst)
-        delta = evaluate(trial, inst, ep_limit=ep_limit) - base
+        value = (native.score(trial, ep_limit)[0] if native is not None
+             else decode(trial, inst, ep_limit)[1])
+        delta = value - base
         if delta < 0:
             deltas.append(-delta)
 
@@ -673,14 +677,11 @@ def verify_placement(inst, placement, tol=1e-6):
 # =========================================================================
 # Solution representation
 # =========================================================================
-def copy_solution(sol):
+def _copy_inputs(sol):
     return {
         "order": list(sol["order"]),
         "orient": list(sol["orient"]),
         "cont_order": list(sol["cont_order"]),
-        "placement": dict(sol["placement"]),
-        "packed": set(sol["packed"]),
-        "value": sol["value"],
     }
 
 
@@ -874,7 +875,17 @@ _SAMPLERS = {
 }
 
 
-def sample_random_move(sol, inst, move_weights=None):
+def _move_pool(inst, weights):
+    impossible = set()
+    if not any(len(b["orientations"]) > 1 for b in inst["boxes"]):
+        impossible.add("orient")
+    if len({c["type"] for c in inst["containers"]}) < 2:
+        impossible.add("container")
+    return tuple((name, w) for name, w in weights.items()
+                 if w > 0 and name in _SAMPLERS and name not in impossible)
+
+
+def sample_random_move(sol, inst, move_weights=None, *, pool=None):
     """Draw ONE random neighbour: pick a random operator, then a random move.
 
     Operators are drawn without replacement (by weight) so that if the chosen
@@ -882,11 +893,9 @@ def sample_random_move(sol, inst, move_weights=None):
     instead of wasting the whole iteration. Returns None only if no operator
     yields a move.
     """
-    if move_weights is None:
-        move_weights = MOVE_WEIGHTS
-
-    pool = [(name, w) for name, w in move_weights.items()
-            if w > 0 and name in _SAMPLERS]
+    if pool is None:
+        pool = _move_pool(inst, MOVE_WEIGHTS if move_weights is None else move_weights)
+    pool = list(pool)  # weighted draws without replacement; keep template intact
     while pool:
         total = sum(w for _, w in pool)
         r = random.uniform(0.0, total)
@@ -967,7 +976,13 @@ def _diversify(sol, inst, ep_limit=EP_LIMIT):
         order[i:i + seg] = block
 
     random.shuffle(sol["cont_order"])
-    evaluate(sol, inst, ep_limit=ep_limit)
+    native = inst.get("_native_2d_decoder")
+    if native is None:
+        evaluate(sol, inst, ep_limit=ep_limit)
+    else:
+        sol["value"], count = native.score(sol, ep_limit)
+        sol["packed"] = native.packed_ids(count)
+        sol.pop("placement", None)
 
 
 # =========================================================================
@@ -1010,7 +1025,10 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
         print(f"  initial (value-density) decode: value {initial_value:.1f} "
               f"({len(current['packed'])}/{len(inst['boxes'])} boxes)")
 
-    best = copy_solution(current)
+    best = _copy_inputs(current)
+    best["value"] = initial_value
+    native = inst.get("_native_2d_decoder")
+    move_pool = _move_pool(inst, MOVE_WEIGHTS)
 
     # ---- Temperature ----
     t_init_auto = t_init is None
@@ -1020,7 +1038,7 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
     if t_init is None:
         if calibrate:
             t_cal, t_floor, calib_samples = calibrate_t_init(
-                current, inst, ep_limit=ep_limit)
+                current, inst, ep_limit=ep_limit, move_pool=move_pool)
             if t_cal is not None:
                 t_init = t_cal
                 # Floor the schedule at the calibrated low-acceptance point
@@ -1069,7 +1087,7 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
             break
 
         # ---- Draw ONE random neighbour ----
-        move = sample_random_move(current, inst)
+        move = sample_random_move(current, inst, pool=move_pool)
         if move is None:
             # Nothing can change this solution at all — shake it and retry.
             no_move += 1
@@ -1085,9 +1103,13 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
             continue
 
         # ---- Decode it: every neighbour is feasible by construction ----
-        trial = copy_solution(current)
+        trial = _copy_inputs(current)
         apply_move(trial, move, inst)
-        delta = evaluate(trial, inst, ep_limit=ep_limit) - current["value"]
+        if native is not None:
+            trial["value"], count = native.score(trial, ep_limit)
+        else:
+            evaluate(trial, inst, ep_limit=ep_limit)
+        delta = trial["value"] - current["value"]
 
         # ---- Metropolis acceptance ----
         # Neutral draws are counted apart from the Metropolis decision: on these
@@ -1105,15 +1127,18 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
             accept = False
 
         if accept:
+            if native is not None:
+                trial["packed"] = native.packed_ids(count)
             current = trial
             accepted += 1
             if current["value"] > best["value"] + 1e-6:
-                best = copy_solution(current)
+                best = _copy_inputs(current)
+                best["value"] = current["value"]
                 no_improve = 0
                 best_iteration, best_time = iteration, time.time() - t_start
                 if verbose:
                     print(f"    [iter {iteration}] *** NEW BEST: value "
-                          f"{best['value']:.1f}, boxes {len(best['packed'])}/"
+                          f"{best['value']:.1f}, boxes {len(current['packed'])}/"
                           f"{len(inst['boxes'])}, T={T:.1f}, "
                           f"elapsed={time.time() - t_start:.1f}s")
             else:
@@ -1140,6 +1165,7 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
         T = max(sched_t if sched_t is not None else T * alpha,
                 reheat_floor, t_min)
 
+    evaluate(best, inst, ep_limit=ep_limit)  # reconstruct the incumbent for verification/reporting
     elapsed = time.time() - t_start
     stats = {
         "iterations": iteration,
@@ -1154,6 +1180,8 @@ def simulated_annealing(inst, max_iterations=MAX_ITERATIONS, time_limit=TIME_LIM
         "initial_value": initial_value,
         "elapsed": elapsed,
         "iters_per_sec": iteration / elapsed if elapsed > 0 else 0.0,
+        "evaluated_neighbors_per_second": (accepted + rejected) / elapsed if elapsed > 0 else 0.0,
+        "effective_move_weights": dict(move_pool),
         # The configuration too, so the report is a complete record of the run
         # and not just of its outcome.
         "time_limit": time_limit,

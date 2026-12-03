@@ -39,6 +39,9 @@ class NativeDecoderTests(unittest.TestCase):
                 self.assertEqual(placement[1][2], expected)
                 self.assertEqual(sa.verify_placement(inst, placement), [])
                 self.assertEqual(native.decode(sol, limit), (placement, value))
+                scored, count = native.score(sol, limit)
+                self.assertEqual(scored, value)
+                self.assertEqual(native.packed_ids(count), set(placement))
 
     def test_library_name_does_not_shadow_python_wrapper(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -145,19 +148,28 @@ class NativeDecoderTests(unittest.TestCase):
             for rotations in (False, True):
                 with patch.dict(os.environ, {"SA_2D_DECODER_LIBRARY": LIBRARY}):
                     native_inst = sa.build_instance(
-                        path, value_mode="flat", allow_rotations=rotations)
+                        path, value_mode="flat", allow_rotations=rotations,
+                        contact_points=4 if rotations else 1)
                 python_inst = sa.build_instance(
-                    path, value_mode="flat", allow_rotations=rotations)
+                    path, value_mode="flat", allow_rotations=rotations,
+                    contact_points=4 if rotations else 1)
                 for calibrate in (False, True):
                     random.seed(123)
                     python_best, python_stats = sa.simulated_annealing(
                         python_inst, max_iterations=300, time_limit=60, schedule="iter",
-                        calibrate=calibrate, verbose=False)
+                        calibrate=calibrate, reheat_threshold=20, verbose=False)
                     random.seed(123)
                     native_best, native_stats = sa.simulated_annealing(
                         native_inst, max_iterations=300, time_limit=60, schedule="iter",
-                        calibrate=calibrate, verbose=False)
+                        calibrate=calibrate, reheat_threshold=20, verbose=False)
                     self.assertEqual(python_best, native_best)
+                    self.assertGreater(native_stats["reheats"], 0)
+                    weights = native_stats["effective_move_weights"]
+                    self.assertNotIn("container", weights)
+                    self.assertEqual("orient" in weights, rotations)
+                    self.assertEqual(native_stats["evaluated_neighbors_per_second"],
+                                     (native_stats["accepted"] + native_stats["rejected"])
+                                     / native_stats["elapsed"])
                     for key in ("iterations", "accepted", "rejected", "no_move", "reheats"):
                         self.assertEqual(python_stats[key], native_stats[key])
 
