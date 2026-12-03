@@ -18,6 +18,7 @@ export PYTHONDONTWRITEBYTECODE=1
 
 cd "${SLURM_SUBMIT_DIR}"
 : "${BEASLEY_RESULT_DIR:=${SLURM_SUBMIT_DIR}/results_Beasley2D_SA_nrot/${SLURM_ARRAY_JOB_ID}}"
+export BEASLEY_RESULT_DIR
 
 if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
     python3 - <<'PY'
@@ -75,6 +76,24 @@ if missing:
 PY
     exit
 fi
+
+case "${BEASLEY_SA_DECODER:-c}" in
+    c)
+        : "${SA_2D_DECODER_LIBRARY:=${SLURM_SUBMIT_DIR}/sa_2d_decoder.so}"
+        export SA_2D_DECODER_LIBRARY
+        if [ ! -r "${SA_2D_DECODER_LIBRARY}" ]; then
+            echo "C decoder not found: ${SA_2D_DECODER_LIBRARY}. Compile it first; see README.md." >&2
+            exit 1
+        fi
+        ;;
+    python)
+        unset SA_2D_DECODER_LIBRARY
+        ;;
+    *)
+        echo "BEASLEY_SA_DECODER must be c or python" >&2
+        exit 1
+        ;;
+esac
 
 mkdir -p "${BEASLEY_RESULT_DIR}"
 if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
@@ -183,6 +202,7 @@ output = {
     "container": [width, height],
     "item_count": len(items),
     "allow_rotations": False,
+    "decoder": "c" if os.environ.get("SA_2D_DECODER_LIBRARY") else "python",
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,

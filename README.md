@@ -71,15 +71,37 @@ not directly comparable.
 ## Beasley 2D simulated annealing
 
 Submit `sbatch slurm_beasley2d_SA.sbatch` for fixed-orientation packings of
-the 210 `ngcutfs1` instances. Each task runs SA for 30 seconds; results and
-a dependent summary are written to `results_Beasley2D_SA_nrot/<array-job-id>/`.
+the 210 `ngcutfs2` and 210 `ngcutfs3` instances. Each task runs SA for
+30 seconds; results and a dependent summary are written to
+`results_Beasley2D_SA_nrot/<array-job-id>/`.
 The summary reports mean deviation from the integral 1D knapsack bound and
 average time to the best solution. Matching the bound proves optimality;
 other SA solutions are not necessarily optimal.
+Move sampling draws at most 12 candidates without shuffling the entire list;
+random seeds do not reproduce the search trajectories of older versions.
 
-Submit `sbatch slurm_beasley2d_SA_rot.sbatch` to run the 210 `ngcutfs2` and
-210 `ngcutfs3` instances with rotations enabled. Results and a dependent
-summary are written to `results_Beasley2D_SA/<array-job-id>/`.
+Submit `sbatch slurm_beasley2d_SA_rot.sbatch` to run the 210 instances in
+each of `ngcutfs1`, `ngcutfs2` and `ngcutfs3` with rotations enabled. Tasks
+0-209 run `ngcutfs2`, 210-419 run `ngcutfs3`, and 420-629 run `ngcutfs1`.
+Results and a dependent summary are written to
+`results_Beasley2D_SA/<array-job-id>/`.
+
+Both Beasley jobs use the C decoder by default. Compile it on the cluster
+before submitting a job:
+
+```bash
+gcc -O3 -std=c99 -shared -fPIC sa_2d_decoder.c -o sa_2d_decoder.so
+sbatch slurm_beasley2d_SA.sbatch
+sbatch slurm_beasley2d_SA_rot.sbatch
+```
+
+The jobs fail if the library is missing. To use the Python decoder instead,
+set `BEASLEY_SA_DECODER=python` in the submission environment. An existing
+`SA_2D_DECODER_LIBRARY` can override the default library path for C runs.
+The decoder rejects unsupported instances rather than silently changing the
+packing model. Both Beasley result JSON files record the decoder used.
+To test the compiled decoder against Python, run
+`SA_2D_TEST_LIBRARY="$PWD/sa_2d_decoder.so" python -m unittest test_sa_2d_decoder`.
 
 ## CS instances
 

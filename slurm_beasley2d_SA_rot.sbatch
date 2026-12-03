@@ -1,6 +1,6 @@
 #!/bin/bash -l
 #SBATCH -J 2DKP-Beasley-SA
-#SBATCH --array=0-419
+#SBATCH --array=0-629
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8G
@@ -25,7 +25,7 @@ if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
 import json
 from pathlib import Path
 
-SETS = ("ngcutfs2", "ngcutfs3")
+SETS = ("ngcutfs1", "ngcutfs2", "ngcutfs3")
 INSTANCES_PER_SET = 210
 EXPECTED_COUNT = len(SETS) * INSTANCES_PER_SET
 results_dir = Path(__import__("os").environ["BEASLEY_RESULT_DIR"])
@@ -77,6 +77,24 @@ PY
     exit
 fi
 
+case "${BEASLEY_SA_DECODER:-c}" in
+    c)
+        : "${SA_2D_DECODER_LIBRARY:=${SLURM_SUBMIT_DIR}/sa_2d_decoder.so}"
+        export SA_2D_DECODER_LIBRARY
+        if [ ! -r "${SA_2D_DECODER_LIBRARY}" ]; then
+            echo "C decoder not found: ${SA_2D_DECODER_LIBRARY}. Compile it first; see README.md." >&2
+            exit 1
+        fi
+        ;;
+    python)
+        unset SA_2D_DECODER_LIBRARY
+        ;;
+    *)
+        echo "BEASLEY_SA_DECODER must be c or python" >&2
+        exit 1
+        ;;
+esac
+
 mkdir -p "${BEASLEY_RESULT_DIR}"
 if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
     sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
@@ -102,12 +120,13 @@ import beasley2d_opt
 BASE = Path(os.environ["SLURM_SUBMIT_DIR"])
 results_dir = Path(os.environ["BEASLEY_RESULT_DIR"])
 instance_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
-if not 0 <= instance_id < 420:
-    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 419]")
+if not 0 <= instance_id < 630:
+    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 629]")
 
 instances_per_set = 210
-set_name = "ngcutfs2" if instance_id < instances_per_set else "ngcutfs3"
-local_id = instance_id if instance_id < instances_per_set else instance_id - instances_per_set
+set_names = ("ngcutfs2", "ngcutfs3", "ngcutfs1")
+set_index, local_id = divmod(instance_id, instances_per_set)
+set_name = set_names[set_index]
 instance_stem = f"{set_name}-{local_id + 1:03}"
 
 spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
@@ -171,6 +190,9 @@ with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
     result = sa.solve_instance(tmp_path, args)
     runtime = time.monotonic() - started
 
+if result["verification"] != "ok":
+    raise ValueError(f"SA packing failed verification: {result['verification']}")
+
 bound = result["kp_bound"]
 value = result["value"]
 gap_percent = (100.0 * (bound - value) / bound) if bound else None
@@ -183,6 +205,7 @@ output = {
     "container": [width, height],
     "item_count": len(items),
     "allow_rotations": True,
+    "decoder": "c" if os.environ.get("SA_2D_DECODER_LIBRARY") else "python",
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,

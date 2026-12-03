@@ -83,6 +83,7 @@
 
 import argparse
 import math
+import os
 import random
 import shlex
 import statistics
@@ -381,6 +382,10 @@ def build_instance(path, value_mode="volume", allow_rotations=True):
         "value_mode": value_mode,
     }
     _precompute_fit_tables(inst)
+    native_library = os.environ.get("SA_2D_DECODER_LIBRARY")
+    if native_library:
+        from sa_2d_decoder_backend import Decoder
+        inst["_native_2d_decoder"] = Decoder(inst, native_library)
     return inst
 
 
@@ -503,6 +508,10 @@ def decode(sol, inst, ep_limit=EP_LIMIT):
     is skipped in O(1). It is only recorded when the point scan was exhaustive —
     under an ep_limit cap a failure is not conclusive.
     """
+    native_decoder = inst.get("_native_2d_decoder")
+    if native_decoder is not None:
+        return native_decoder.decode(sol, ep_limit)
+
     boxes = inst["boxes"]
     containers = inst["containers"]
     compat = inst["compat"]
@@ -766,8 +775,7 @@ def sample_promote_move(sol, inst):
     unpacked = [p for p, j in enumerate(order) if j not in sol["packed"]]
     if not unpacked:
         return None
-    random.shuffle(unpacked)
-    for src in unpacked[:_SAMPLE_TRIES]:
+    for src in random.sample(unpacked, min(len(unpacked), _SAMPLE_TRIES)):
         if src == 0:
             continue
         dst = random.randrange(src)
@@ -784,8 +792,7 @@ def sample_demote_move(sol, inst):
     packed = [p for p, j in enumerate(order) if j in sol["packed"]]
     if not packed:
         return None
-    random.shuffle(packed)
-    for src in packed[:_SAMPLE_TRIES]:
+    for src in random.sample(packed, min(len(packed), _SAMPLE_TRIES)):
         if src == n - 1:
             continue
         dst = random.randrange(src + 1, n)
