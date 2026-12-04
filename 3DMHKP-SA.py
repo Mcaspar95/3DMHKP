@@ -185,8 +185,8 @@ REHEAT_DECAY = 0.90        # ceiling multiplier per reheat: 0.25*T0 * DECAY**k
 # normalised.
 MOVE_WEIGHTS = {
     "relocate":  0.0,
-    "swap":      1.0,
-    "2opt":      0.0,
+    "swap":      0.0,
+    "2opt":      0.25,
     "promote":   1.5,   # slightly favoured: these two are the operators that
     "demote":    1.5,   # actually exchange packed against unpacked cargo
     "orient":    1.0,
