@@ -1,0 +1,34 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{microtype}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\begin{document}
+{\LARGE\bfseries Certified upper bounds for EP3 packing}\par
+{\large Fixed orientations and axis-aligned rotations}\par
+\smallskip\hrule\medskip
+
+\textbf{What is measured.} For each of the 60 Egeblad--Pisinger EP3 instances, the goal is to bound the maximum total item profit that fits in one container without overlap. Each physical copy is a separate item with its input profit (not profit times volume). The fixed-orientation run uses each item's original dimensions in their given order. The rotation run permits distinct axis permutations that fit the container. Everything else in the bound construction is the same.
+
+\textbf{A relaxation, not a packing.} Let $x_{io}$ indicate selection of item $i$ in orientation $o$, and let $p_i$ be its profit. Every packing selects at most one orientation per item and respects the volume capacity. The model adds further necessary conditions but does not choose placement coordinates. It maximizes $\sum_{i,o}p_i x_{io}$ with continuous variables $0\le x_{io}\le1$. Because every feasible packing is admitted by this relaxation, its optimal value is an upper bound; the reverse implication need not hold.
+
+\textbf{How the enhanced model is built.}
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item Start with volume, orientation-aware box inequalities, and grouped-cube inequalities. The latter dissect boxes into cubes for computing coefficients, but keep the fragments tied to selection of their original item.
+\item Transform lengths separately on each axis using conservative scales: any lengths that fit along an axis still respect its transformed capacity. Products of three axis scales give transformed-volume inequalities. Add threshold, floor, and rounding products, then tighten axis capacities by a one-dimensional dynamic program over the lengths present. Add inequalities for incompatible orientation pairs and mutually incompatible groups of items.
+\item Solve the relaxation and look for additional inequalities violated by its fractional solution. The default families use finite Fekete--Schepers scales, group-aware lifting, covers, and rational thresholds and compositions. In group-aware tightening, a one-dimensional pattern can take at most one orientation per physical item. These patterns help compute valid coefficients; they are not all added as separate model rows. Only selected violated product rows are added before re-solving.
+\end{enumerate}
+
+\textbf{Why the reported number is certified.} Write the inequalities as $Ax\le b$ and index item-orientation variables by $j$, with profit $p_j$. HiGHS supplies numerical dual estimates. After converting them to nonnegative rational row weights $\lambda$ (on the same row scaling as $A,b$), the code accounts for any uncovered profit exactly. Since $x_j\le1$, a valid certificate is
+\[
+ U=b^\mathsf{T}\lambda+\sum_j\max\!\left(0,\,p_j-(A^\mathsf{T}\lambda)_j\right).
+\]
+The launchers keep the smaller certificate value from strengthening and the final LP solve. Since EP3 profits are integral, the reported \texttt{integer\_profit\_upper} is $\lfloor U\rfloor$. A smaller upper bound is tighter. Equality with the profit of a verified feasible packing proves optimality; the certificate alone does not produce that packing.
+
+\smallskip\hrule\smallskip
+{\small\textbf{Implementation:} \texttt{bound-stack}, stage \texttt{enhanced}, followed by \texttt{certified\_lp}. Both EP3 bounds launchers default to the Python backend. \texttt{EG3D\_BOUNDS\_SECONDS} limits the final LP solve, not the complete computation. Theory: \texttt{knapsack\_bounds\_updated.pdf}, Sections 2--5.}
+\end{document}

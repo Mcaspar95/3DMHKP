@@ -1,0 +1,160 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\fl}[1]{\left\lfloor #1\right\rfloor}
+\newcommand{\pos}[1]{\left[#1\right]_+}
+\begin{document}
+\begin{center}{\LARGE\bfseries Certified upper bounds for the\\[2pt] three-dimensional orthogonal knapsack problem}\end{center}
+\begin{abstract}
+We bound the maximum profit that can be packed in a single container, with either fixed box orientations or axis-aligned rotations. Instead of choosing coordinates, we ask which selections of items could satisfy a collection of necessary packing conditions. The key condition is a transformed-volume inequality: if lengths can be rescaled on each axis without invalidating any feasible one-dimensional arrangement, then the transformed boxes must still satisfy a volume constraint. We combine such inequalities with geometric incompatibilities, use a linear relaxation to identify further violated inequalities, and certify its profit bound using rational arithmetic. The result is an upper bound on achievable profit, not a proposed packing.
+\end{abstract}
+
+\section{Packing model and relaxation}
+Let $C=(C_1,C_2,C_3)$ be the inside dimensions of a single rectangular container and $V=C_1C_2C_3$. The unknown $z_{\rm pack}$ is the greatest profit of a subset of boxes that can be placed inside it without interior overlap. Touching is permitted. The EP3 inputs have integer dimensions and profits. A type with multiplicity four creates four distinct items, each earning its input profit $p_i$ once, not its profit times its volume.
+
+For item $i$, let $O_i$ contain its distinct fitting orientations. In the fixed case only the input orientation is permitted; in the rotation case the candidates are the permutations of its three dimensions. Write $j=(i,o)$, $p_j=p_i$, and $s_{aj}$ for its length on axis $a$. A packing defines a binary vector: $x_j=1$ precisely when it selects this copy in this orientation. In particular,
+\begin{equation}
+ \sum_{o\in O_i}x_{io}\le1\quad(\text{each }i),\qquad
+ \sum_j s_{1j}s_{2j}s_{3j}x_j\le V. \label{base}
+\end{equation}
+The second inequality follows by adding disjoint interior volumes. It is necessary, not sufficient: two $2\times2\times2$ cubes use only 16 of the 27 volume units in a $3\times3\times3$ container, yet cannot fit together. On every axis their intervals would overlap.
+
+Adding further necessary inequalities produces a matrix $A$ of row coefficients and a vector $b$ of capacities. We solve the resulting linear programming (LP) relaxation:
+\begin{equation}
+ z_{\rm LP}=\max\{p^\mathsf{T}x:Ax\le b,\ 0\le x_j\le1\}. \label{lp}
+\end{equation}
+Every feasible packing defines a feasible LP point of the same profit. Thus $z_{\rm pack}\le z_{\rm LP}$. Adding a valid row can only lower or preserve the exact LP optimum. The code need not know that optimum exactly: it constructs a rational number $U\ge z_{\rm LP}$, so $z_{\rm pack}\le\lfloor U\rfloor$ for EP3. The last step uses integer \emph{profits}, not integer LP variables.
+
+	extbf{Method in outline.} For the EP3 instances of Egeblad and Pisinger~\cite{ep}, we first build inequalities from geometry alone (Sections~\ref{sec:scale}--\ref{sec:groups}). We then solve the LP and use its fractional solution to choose additional inequalities (Section~\ref{sec:separation}). Finally, we combine the inequalities with nonnegative weights to obtain a verifiable profit bound (Section~\ref{sec:cert}). Fixed and rotating runs use the same procedure; only the orientation sets $O_i$ differ. Throughout, a \emph{row} means one inequality, and a \emph{column} means one item-orientation choice.
+
+\section{From one-dimensional patterns to a volume inequality}\label{sec:scale}
+Fix an axis of length $C$. An axis pattern is a selection of oriented lengths whose sum is at most $C$, using at most one orientation of each physical copy. An axis scale assigns nonnegative weights $w_j$ and a positive capacity $B$ such that
+\begin{equation}
+ \sum_{j\in P} w_j\le B\qquad\text{for every such pattern }P. \label{pattern}
+\end{equation}
+A scale can depend just on length, or on the item and orientation. For three independently chosen valid axis scales the resulting row is
+\begin{equation}
+ \boxed{\displaystyle\sum_j w_{1j}w_{2j}w_{3j}x_j\le B_1B_2B_3.} \label{product}
+\end{equation}
+The identity scales $w_{aj}=s_{aj}$ and $B_a=C_a$ recover ordinary volume. Other scales expose wasted space that ordinary volume cannot detect. Equation~\eqref{product} is the conservative-scale principle of Fekete and Schepers~\cite{fs}, here applied to the orientation chosen for each item. It does not require the lengths of \emph{all} packed items to fit along each axis: only chains of separated intervals must fit.
+
+\textbf{Proof.} Start with any actual packing. On axis $a$, record an edge $j\to k$ when the interval of $j$ ends at or before the interval of $k$ starts. This order is acyclic. Every directed path consists of disjoint consecutive intervals, so their original lengths sum to at most $C_a$. The vertices on a path come from distinct physical items. By \eqref{pattern}, their transformed weights sum to at most $B_a$. Assign each item a new starting coordinate on this axis equal to the maximum transformed length of a predecessor path ending immediately before it (zero if there is none). Its transformed ending coordinate is at most $B_a$, and every recorded separation is preserved. Repeat independently on all axes. Every pair of original boxes was separated on at least one axis, so the transformed boxes have disjoint interiors in a $B_1\times B_2\times B_3$ container. Adding their volumes gives \eqref{product}. Zero transformed lengths cause no problem: that box contributes zero volume.
+
+\textbf{The first scale: thresholding.} For $0\le q\le C/2$, set the capacity to $C$ and use
+\[
+ T_q(s)=\begin{cases}0&s<q,\\ C&s>C-q,\\ s&\text{otherwise.}\end{cases}
+\]
+If a pattern contains a length above $C-q$, all other lengths are below $q$ and receive zero. Otherwise no weight exceeds its original length. Hence \eqref{pattern} holds. For the two side-2 cubes introduced above, take $q=3/2$ on each axis. Each transformed side is 3, so \eqref{product} reads $27x_1+27x_2\le27$: the two cubes cannot both be selected. This is the information missing from ordinary volume. For integer lengths we test doubled thresholds $2q$ from $\{0,C\}\cup\{2s+1,2(C-s)+1\}$ within $[0,C]$, for lengths present on the axis. The baseline includes threshold products for original boxes and for their cube fragments, and always retains the ordinary volume row.
+
+\section{Dissection and data-dependent capacity bounds}
+\textbf{Grouped cubes.} A box with sorted sides $a\ge b\ge s$ contains $\fl{a/s}\fl{b/s}$ cubes of side $s$ in a tiled block. Write $a=ks+r$, $b=hs+t$. The two remaining disjoint boxes have dimensions $(r,b,s)$ and $(ks,t,s)$. Recurse on nonempty remainders; a unit-thickness box is tiled with unit cubes. Let $h_{iu}$ count side-$u$ cubes from item $i$. Any real packing induces a packing of these fragments. If a valid cube inequality has coefficient $g(u)$ and capacity $B$, it therefore yields the item row
+\[
+ \sum_i\left(\sum_{u>1} h_{iu}g(u)\right)\sum_{o\in O_i}x_{io}\le B.
+\]
+Fragments never acquire independent selection variables. Dropping nonnegative unit-cube terms weakens the additional rows safely; the ordinary volume row counts the entire box. Besides products of threshold maps, the code uses two geometric facts:
+\begin{itemize}
+\item For axis $a$, cubes longer than half of \emph{both} other container sides overlap in those two projections. They must be disjoint on $a$, so the sum of their sides is at most $C_a$. Multiply by $V/C_a$ to give the row capacity $V$.
+\item At most one fragment with $2u>\max_a C_a$ can fit: any two would overlap on all axes. Multiply this count inequality by $V$ as well.
+\end{itemize}
+\textbf{Floor products.} For each axis and every integer $k=1,\ldots,C$, let $K=\fl{C/k}$. Then $w(s)=\fl{s/k}$ with capacity $K$ is valid because $\sum\fl{s/k}\le\fl{\sum s/k}\le K$. The \code{floor_mixed} stage combines threshold and floor maps across axes on \emph{original oriented boxes}; the three axes need not use the same map or parameter.
+
+\textbf{Rounding products.} The \code{rounding_mixed} stage additionally uses capacity $2K$ and
+\[
+ w(s)=\begin{cases}2\fl{s/k}&2s<C,\\ K&2s=C,\\
+ 2(K-\fl{(C-s)/k})&2s>C.\end{cases}
+\]
+If $s>C/2$, it is the only such length and its companions receive at most $2\fl{(C-s)/k}$ in total. With no large length the floor argument suffices unless an exact half occurs: two halves use $2K$; with one half its smaller companions receive at most $2\fl{C/(2k)}\le K$. The boundary case is therefore valid even for odd $K$.
+
+\textbf{Data tightening.} For the distinct observed lengths $S$ and a length-based scale $w$, set $D(0)=0$ and
+\[
+ D(c)=\max\bigl(\{D(c-1)\}\cup\{D(c-s)+w(s):s\in S,\ s\le c\}\bigr).
+\]
+Here $D(c)$ is the greatest transformed load attainable within length $c$. This dynamic program (DP) is \emph{unbounded}: lengths may repeat. Every actual axis pattern is included; the starting scale is valid even for repetitions. Thus $D(C)\le B$ is a safe replacement capacity. The tightened products are added without removing earlier inequalities.
+
+\section{Incompatibilities and multiple-choice strengthening}\label{sec:groups}
+\textbf{Pair and clique rows (\code{full}).} For columns $j,k$ from different items, if $s_{aj}+s_{ak}>C_a$ on all three axes, no separation is possible: $x_j+x_k\le1$. Equality on even one axis permits contact and is not a conflict. Link two \emph{items} if every pair of their permitted orientations conflicts. A clique $Q$ then gives $\sum_{i\in Q}\sum_{o\in O_i}x_{io}\le1$. The implementation grows cliques greedily from each seed, considering items in decreasing degree order; it adds distinct cliques of size above two, not every clique of the graph.
+
+\textbf{The multiple-choice axis DP (\code{enhanced}).} Unlike $D$ above, this DP knows which columns belong to the same copy. For one axis let $G_i$ be item $i$'s orientation columns. Starting at $H_0(c)=0$, compute
+\[
+ H_i(c)=\max\bigl(\{H_{i-1}(c)\}\cup
+ \{w_j+H_{i-1}(c-s_j):j\in G_i,\ s_j\le c\}\bigr).
+\]
+The first term skips the item; every other term selects exactly one orientation and continues with \emph{earlier} items. By induction $H_n(C)$ is the exact maximum transformed load of a pattern. This validates weights or tightens their capacity; it does not add one LP row per pattern.
+
+\textbf{Sequential group lifting.} Start from a valid scale and set $B=H_n(C)$ (skip zero capacity). For group $i$, compute the same DP without that group, denoted $H_{-i}$. With the other current weights fixed, replace every coefficient in the group by
+\begin{equation}
+ w'_j=B-H_{-i}(C-s_j),\qquad j\in G_i. \label{lift}
+\end{equation}
+If a pattern chooses $j$, the best possible remainder weighs exactly $H_{-i}(C-s_j)$, so \eqref{lift} is safe and is the largest possible value for that column at this step. If it skips the group, nothing changes. Alternatives within the group cannot occur together. Apply this update group by group with the updated weights; changing the order can change the result. The code checks the finished scale with a fresh group DP.
+
+\textbf{Literal cover seeds.} Pick one orientation from each of several distinct items such that the selected axis lengths sum to more than $C$. This set $S$ cannot occur in full in a pattern, so weights $1$ on its columns and $0$ elsewhere are valid with capacity $|S|-1$. This statement concerns those particular orientations, not a prohibition on selecting the same items in other orientations. The implementation tries shortest and longest alternatives, each in descending length or descending profit order, stopping once capacity is exceeded. It removes redundant cover members in reverse order, deduplicates covers, and lifts each remaining seed by \eqref{lift}.
+
+\section{Selecting inequalities at the fractional solution}\label{sec:separation}
+The preceding constructions supply many valid rows. Adding every combination can be costly, and a row already satisfied by the current LP solution cannot exclude that solution. We therefore solve the relaxation built through the conflict stage and denote its fractional solution by $y$. On each axis we start with the data-tightened rounding-family maps. We expand these pools in five passes: two Fekete--Schepers parameter ranges, group lifting, literal covers, and rational thresholds with composition. After each expansion we test the resulting products at $y$. Generating a map and adding an inequality are distinct steps.
+
+\textbf{Fekete--Schepers (FS) maps.} For $k=0$ use the identity. For $k>0$ the capacity is $kC$ and the weight is
+\[
+ w_k(s)=\begin{cases}ks&C\mid(k+1)s,\\ C\fl{(k+1)s/C}&\text{otherwise.}\end{cases}
+\]
+To see validity, put $t_j=(k+1)s_j/C$. Their sum in a pattern is at most $k+1$. If all $t_j$ are integers the normalized map is the identity. Otherwise, if the integral terms sum to $m$, the floors of the nonintegral terms sum to at most $k-m$. Total normalized weight is at most $m/(k+1)+(k-m)/k\le1$. The two FS families try $k=0,\ldots,20$ and $0,\ldots,40$. For group lifting the seeds are FS parameters $0,1,2,4$ and the two highest-scoring data-tightened maps on the axis. Groups are visited in descending profit order (ties by item index) and in its reverse. A map's score here is $\sum_j y_jw_j/B$ at the current LP point $y$.
+
+\textbf{Rational thresholds and composition.} Take $t=p/q$ with $q\in\{2,3,4\}$ and positive integer $p<Cq/2$. Let $K=\fl{C/t}$. The following weights have capacity $K$:
+\[
+ w_t(s)=\begin{cases}\mathbf 1_{s\ge t}&2s\le C,\\ K-\fl{(C-s)/t}&2s>C.\end{cases}
+\]
+Without a large item at most $K$ qualifying lengths fit. With one large item $s$, at most $\fl{(C-s)/t}$ qualifying companions fit. The same family also takes the four highest-scoring maps in the incoming pool and applies FS parameters $1,2,4$ to their weights with their capacity as the new axis length. This is safe because the first map produces a feasible 1D pattern for the second. Optional \code{slp} and \code{ccm1} are not enabled by these launchers.
+
+\textbf{Pruning and separation.} Normalize integer maps/rows by their common gcd. Within axis pools, if $u_j/D\ge w_j/B$ for every $j$, the former dominates the latter in every nonnegative product; compare by cross multiplication. During the earlier mixed stages skip duplicate products within a batch and products no stronger than volume. In the enhanced stage, score each triple of pooled maps by $\sum_j y_j\prod_a(w_{aj}/B_a)$. A score above $1+10^{-8}$ signals a violated normalized row. Rank by score, consider at most 256 triples per round, construct their integer product rows and discard within-round duplicates. Append the rows, re-solve, and repeat for at most two rounds per family; stop the round loop if none is found. Screening can miss improvements but cannot make a chosen inequality invalid. This is finite separation, not closure under all conservative scales.
+
+\section{Certifying the reported profit bound}\label{sec:cert}
+For a row $r$ with capacity $b_r>0$, set $M_{rj}=A_{rj}/b_r$. The LP given to HiGHS has $Mx\le\mathbf1$ and $0\le x\le1$. HiGHS minimizes $-p^\mathsf{T}x$. Its numerical objective is \emph{not} the number the launchers certify. Let $\lambda_r\ge0$ be any rational weights on the normalized rows and define residual profit $e_j=p_j-\sum_r\lambda_rM_{rj}$. For any feasible LP point,
+\begin{align*}
+ p^\mathsf{T}x
+ &=\lambda^\mathsf{T}Mx+\sum_j e_jx_j\\
+ &\le\sum_r\lambda_r+\sum_j\max(0,e_j)=:U(\lambda).
+\end{align*}
+The first term uses row feasibility and nonnegative multipliers. The second uses $x_j\le1$ when $e_j>0$, and $x_j\ge0$ otherwise. Equivalently, $\max(0,e_j)$ is a feasible dual multiplier for the upper bound on column $j$. Thus \emph{any} nonnegative rational $\lambda$ gives an upper bound: if its weighted rows do not account for a column's entire profit, the positive residual pays for that column at its maximum possible selection of one. Approximation of the multipliers can affect tightness, not validity, because the residual is recomputed exactly.
+
+\textbf{Exact arithmetic used in the Python path.} If HiGHS reports valid row duals $d_r$, take $\max(0,-d_r)$, then approximate it by a \code{Fraction} with denominator at most $10^7$. Zero multipliers are omitted. For the selected multipliers compute the residuals with the original integer coefficients and capacities as fractions, not the floating-point normalized matrix from the solve. EP3 integer profits in the supported range are represented exactly. If no valid duals are returned, $\lambda=0$ still gives a valid but potentially very loose bound: the sum of nonnegative \emph{column} profits. With rotations this may count the same physical item's profit repeatedly. A loose result alone need not mean the input profits were scaled incorrectly.
+
+\textbf{Which certificate is saved?} The enhanced stage certifies the starting LP and each LP after a cut batch. It retains the smallest certified value seen there. The launcher then calls \code{certified_lp} on the final matrix, compares the two values as fractions, and writes the smaller one and its certificate. Older certificates remain valid: new rows can be assigned multiplier zero. In the Python path the internal solves use five seconds each when the caller supplies no build deadline, as here. \code{EG3D_BOUNDS_SECONDS} is the allowance for the \emph{final} solve only, not for the build or the whole job.
+
+If $U=N/D$ is retained, \code{certified_upper} records $[N,D]$ and \code{integer_profit_upper} records $\fl{N/D}$. These are upper bounds on achievable profit, not an incumbent packing. A smaller upper bound is tighter. A verified packing attaining the floored value would prove optimality.
+
+\section{Interpreting a certificate}
+\textbf{Hand example.} Return to the $3\times3\times3$ container with two side-2 cubes, now with profits 8 and 7. Volume alone gives $8x_1+8x_2\le27$, so selecting both is allowed and the volume relaxation returns 15. Use the threshold $q=3/2$ on each axis: $2>3-q$, so each length maps to 3 with capacity 3. Equation~\eqref{product} becomes
+\[
+ 27x_1+27x_2\le27,\quad\text{i.e.}\quad x_1+x_2\le1.
+\]
+This single product row captures the separation missed by volume. It is also the pair-conflict inequality in this example. On the normalized row, take $\lambda=7$ and zero on every other row. The residual profits are $(8-7,7-7)=(1,0)$. Thus $U=7+1=8$. One cube worth 8 fits, so the upper and lower bounds coincide. An approximate multiplier $15/2$ would give residuals $(1/2,-1/2)$ and still certify $15/2+1/2=8$. This example illustrates the calculation; it does not assume HiGHS chooses those particular multipliers.
+
+\textbf{Actual fixed-orientation result.} For \code{ep3-20-C-C-50}, run \code{25833372} records a $120\times120\times241$ container, 20 physical items, and a final LP with 3,184 rows and 20 columns. The input has four copies of each of five cube types. Their per-copy profits are 2,523, 8,978, 21,675, 17,298, and 722; simply summing all profits gives 204,784. The stored certificate instead has only two nonzero normalized-row multipliers:
+\begin{center}
+\begin{tabular}{rrr}\toprule
+Zero-based row index & Numerator & Denominator\\\midrule
+284 & 26,934 & 1\\285 & 25,394 & 1\\\bottomrule
+\end{tabular}
+\end{center}
+Their contribution from the row capacities is $26{,}934+25{,}394=52{,}328$. The recorded exact bound is $65{,}308/1$, so the positive-residual term accounts for the remaining $12{,}980$. The launcher reports the integer upper bound 65,308. The JSON contains row indices and weights, not the full matrix: an independent replay of each residual needs the corresponding normalized rows (or the same model with matching row order). The recorded LP status refers to the relaxation; it is not itself a geometric optimality proof.
+
+\appendix
+\section{Reproducing the reported calculation}
+Both EP3 launchers call the enhanced LP bound with the Python backend by default. The fixed run sets \code{rotate=False}; the rotating run sets \code{rotate=True}. Neither invokes a geometric search or solves the row model with binary variables. The following map identifies the routines needed to reconstruct the calculation in \code{bound-stack/src/knapsack_bounds/}.
+\begin{description}
+\raggedright
+\item[Initial rows:] \code{box_rows} and \code{cube_rows} in \code{packing_bounds.py} build the threshold-product, ownership, dissection and projection constraints.
+\item[Cumulative model:] \code{build} in \code{packing_bound_stack.py} appends floor, rounding, data-tightened and conflict rows in that order, then calls \code{strengthen}.
+\item[Candidate selection:] \code{group_dp}, \code{lift}, \code{expand_pools} and \code{separate_products} in \code{packing_bound_candidates.py} implement the multiple-choice patterns and finite selection rules.
+\item[Output:] \code{certified_lp} in the same module computes the rational certificate. The launchers retain the best certificate as described in Section~\ref{sec:cert}. The worked instance is \code{Egeblad/ep3-20-C-C-50.txt}; its result is in \code{results_EG3D_bounds_nrot/25833372/}.
+\end{description}
+For additional theory and optional families not used in these experiments, see the accompanying technical report~\cite{report}.
+\begin{thebibliography}{9}
+\bibitem{ep} J. Egeblad and D. Pisinger. Heuristic approaches for the two- and three-dimensional knapsack packing problem. \emph{Computers \& Operations Research}, 36(4):1026--1049, 2009.
+\bibitem{fs} S. P. Fekete and J. Schepers. A general framework for bounds for higher-dimensional orthogonal packing problems. \emph{Mathematical Methods of Operations Research}, 60:311--329, 2004.
+\bibitem{report} \emph{Upper Bounds and Conservative Scale Extensions for Orthogonal Knapsack Packing}. Accompanying technical report, 2 December 2026, Sections 2--5 (\code{knapsack_bounds_updated.pdf}).
+\end{thebibliography}
+\end{document}
