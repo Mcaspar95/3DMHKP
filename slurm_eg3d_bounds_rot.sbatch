@@ -8,6 +8,15 @@
 #SBATCH --constraint="XEON_E5_2637v3"
 #SBATCH --mail-type=END,FAIL
 
+##Families of Bounds:
+##fs20
+##fs40
+##lifting
+##covers
+##slp (disabled)
+##phi_composed
+##ccm1 (disabled)
+
 set -euo pipefail
 source /home/mcaspar/3DPCPTP/bin/activate
 export OMP_NUM_THREADS=1
@@ -88,9 +97,10 @@ if len(items) != expected_boxes:
 
 started = time.monotonic()
 from knapsack_bounds import DEFAULT_FAMILIES, build, certified_lp
+families = tuple(f for f in DEFAULT_FAMILIES if f not in {"slp", "ccm1"})
 p, A, b, metadata = build(
     container, items, rotate=True, stage="enhanced",
-    candidate_families=(*DEFAULT_FAMILIES, "slp", "ccm1"),
+    candidate_families=families,
 )
 ub, _, cert = certified_lp(p, A, b, seconds=seconds)
 runtime = time.monotonic() - started
