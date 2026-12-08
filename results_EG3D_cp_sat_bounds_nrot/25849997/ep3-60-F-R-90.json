@@ -1,0 +1,267 @@
+{
+  "instance": "ep3-60-F-R-90",
+  "source": "Egeblad/ep3",
+  "source_file": "Egeblad/ep3-60-F-R-90.txt",
+  "solver": "knapsack_bounds.run_bound",
+  "status": "Optimal",
+  "allow_rotations": false,
+  "container": [
+    183,
+    183,
+    367
+  ],
+  "item_count": 60,
+  "runtime_seconds": 17.302863513934426,
+  "solver_seconds": 17.300715015968308,
+  "time_limit_seconds": 3600.0,
+  "method": "Enhanced bound stack (v2)",
+  "mode": "Integer (binary)",
+  "bound_source": "MIP global dual bound",
+  "upper_bound": 662746.0,
+  "integer_profit_upper": 662746,
+  "model_value": 662746.0,
+  "rows": 105284,
+  "variables": 60,
+  "solver_backend": "HiGHS 1.16.1 (highspy)",
+  "solver_message": "Optimal full relaxation",
+  "construction_seconds": 14.771286610048264,
+  "metadata": {
+    "stage": "enhanced",
+    "stages": [
+      {
+        "stage": "floor_mixed",
+        "axis_maps": [
+          23,
+          23,
+          28
+        ],
+        "product_candidates": 14812,
+        "retained_product_rows": 14052
+      },
+      {
+        "stage": "rounding_mixed",
+        "axis_maps": [
+          42,
+          41,
+          28
+        ],
+        "product_candidates": 48216,
+        "retained_product_rows": 45507
+      },
+      {
+        "stage": "data_mixed",
+        "axis_maps": [
+          42,
+          41,
+          28
+        ],
+        "product_candidates": 48216,
+        "retained_product_rows": 45507
+      },
+      {
+        "stage": "full",
+        "orientation_pair_cuts": 0,
+        "item_clique_cuts": 0
+      }
+    ],
+    "baseline_rows": 84,
+    "candidates": {
+      "version": "ep3-candidates-v2.1",
+      "families": [
+        "fs20",
+        "fs40",
+        "lifting",
+        "covers",
+        "phi_composed"
+      ],
+      "stages": [
+        {
+          "family": "fs20",
+          "added_rows": 0,
+          "axis_maps": [
+            52,
+            52,
+            30
+          ],
+          "exact_lp_upper": [
+            38113000,
+            57
+          ],
+          "certificate": {
+            "status": "Optimal",
+            "multipliers": [
+              [
+                0,
+                4096821,
+                19
+              ]
+            ],
+            "exact_bound": [
+              38113000,
+              57
+            ]
+          },
+          "rows": 105150,
+          "seconds": 0.09221603907644749
+        },
+        {
+          "family": "fs40",
+          "added_rows": 3,
+          "axis_maps": [
+            70,
+            70,
+            41
+          ],
+          "exact_lp_upper": [
+            7352454,
+            11
+          ],
+          "certificate": {
+            "status": "Optimal",
+            "multipliers": [
+              [
+                105150,
+                7275775,
+                33
+              ]
+            ],
+            "exact_bound": [
+              7352454,
+              11
+            ]
+          },
+          "rows": 105153,
+          "seconds": 2.0429053300758824
+        },
+        {
+          "family": "lifting",
+          "added_rows": 131,
+          "axis_maps": [
+            72,
+            72,
+            41
+          ],
+          "exact_lp_upper": [
+            13942126,
+            21
+          ],
+          "certificate": {
+            "status": "Optimal",
+            "multipliers": [
+              [
+                105153,
+                1634251,
+                7
+              ]
+            ],
+            "exact_bound": [
+              13942126,
+              21
+            ]
+          },
+          "rows": 105284,
+          "seconds": 3.1634787919465452
+        },
+        {
+          "family": "covers",
+          "added_rows": 0,
+          "axis_maps": [
+            73,
+            73,
+            42
+          ],
+          "exact_lp_upper": [
+            13942126,
+            21
+          ],
+          "certificate": {
+            "status": "Optimal",
+            "multipliers": [
+              [
+                105153,
+                1634251,
+                7
+              ]
+            ],
+            "exact_bound": [
+              13942126,
+              21
+            ]
+          },
+          "rows": 105284,
+          "seconds": 0.3463621069677174
+        },
+        {
+          "family": "phi_composed",
+          "added_rows": 0,
+          "axis_maps": [
+            74,
+            74,
+            42
+          ],
+          "exact_lp_upper": [
+            13942126,
+            21
+          ],
+          "certificate": {
+            "status": "Optimal",
+            "multipliers": [
+              [
+                105153,
+                1634251,
+                7
+              ]
+            ],
+            "exact_bound": [
+              13942126,
+              21
+            ]
+          },
+          "rows": 105284,
+          "seconds": 0.9490829500136897
+        }
+      ],
+      "seconds": 8.617620445904322,
+      "baseline": {
+        "exact_lp_upper": [
+          38113000,
+          57
+        ],
+        "certificate": {
+          "status": "Optimal",
+          "multipliers": [
+            [
+              0,
+              4096821,
+              19
+            ]
+          ],
+          "exact_bound": [
+            38113000,
+            57
+          ]
+        },
+        "rows": 105150
+      },
+      "root_lp_certificate": {
+        "status": "Optimal",
+        "multipliers": [
+          [
+            105153,
+            1634251,
+            7
+          ]
+        ],
+        "exact_bound": [
+          13942126,
+          21
+        ]
+      },
+      "exact_lp_upper": [
+        13942126,
+        21
+      ]
+    }
+  },
+  "excluded": 0
+}
