@@ -4,7 +4,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
-#SBATCH --time=02:00:00
+#SBATCH --time=13:00:00
 #SBATCH --mail-type=END,FAIL
 #SBATCH --constraint="XEON_E5_2637v3"
 
@@ -37,7 +37,7 @@ results_dir="${SLURM_SUBMIT_DIR}/results_EG3D_SA_rot/${SLURM_ARRAY_JOB_ID}"
 mkdir -p "${results_dir}"
 
 # Override with: sbatch --export=ALL,EG3D_SA_SECONDS=900
-python3 - "${instance}" "${results_dir}/${name}.json" "${EG3D_SA_SECONDS:-3600}" <<'PY'
+python3 - "${instance}" "${results_dir}/${name}.json" "${EG3D_SA_SECONDS:-43200}" <<'PY'
 import importlib.util
 import json
 import math
