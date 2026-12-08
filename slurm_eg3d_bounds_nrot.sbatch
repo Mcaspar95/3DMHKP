@@ -87,8 +87,11 @@ if len(items) != expected_boxes:
     raise ValueError(f"{path}: expected {expected_boxes} boxes, found {len(items)}")
 
 started = time.monotonic()
-from knapsack_bounds import build, certified_lp
-p, A, b, metadata = build(container, items, rotate=False, stage="enhanced")
+from knapsack_bounds import DEFAULT_FAMILIES, build, certified_lp
+p, A, b, metadata = build(
+    container, items, rotate=False, stage="enhanced",
+    candidate_families=(*DEFAULT_FAMILIES, "slp", "ccm1"),
+)
 ub, _, cert = certified_lp(p, A, b, seconds=seconds)
 runtime = time.monotonic() - started
 
