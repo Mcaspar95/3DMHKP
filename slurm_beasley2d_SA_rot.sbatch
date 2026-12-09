@@ -133,11 +133,31 @@ spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
 sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
 
-move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "baseline")
+move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "orient2")
 if move_profile == "2opt":
     sa.MOVE_WEIGHTS["2opt"] = 1.0
+elif move_profile == "tuned":
+    sa.MOVE_WEIGHTS.update({
+        "relocate": 0,
+        "swap": 0.25,
+        "2opt": 0.25,
+        "promote": 1,
+        "demote": 1,
+        "orient": 0.0,
+        "container": 0.0,
+    })
+elif move_profile == "orient2":
+    sa.MOVE_WEIGHTS.update({
+        "relocate": 0,
+        "swap": 1,
+        "2opt": 1,
+        "promote": 1,
+        "demote": 1,
+        "orient": 2,
+        "container": 0.0,
+    })
 elif move_profile != "baseline":
-    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be baseline or 2opt")
+    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be baseline, 2opt, tuned or orient2")
 
 instance_file = BASE / "Beasley" / f"{set_name}.txt"
 instances = beasley2d_opt.read_instances(instance_file)

@@ -4,7 +4,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
-#SBATCH --time=13:00:00
+#SBATCH --time=3:00:00
 #SBATCH --mail-type=END,FAIL
 #SBATCH --constraint="XEON_E5_2637v3"
 
@@ -33,11 +33,11 @@ fi
 
 instance="${instances[${SLURM_ARRAY_TASK_ID}]}"
 name="$(basename "${instance}" .txt)"
-results_dir="${SLURM_SUBMIT_DIR}/results_EG3D_SA_rot/${SLURM_ARRAY_JOB_ID}"
+results_dir="${EG3D_SA_RESULT_DIR:-${SLURM_SUBMIT_DIR}/results_EG3D_SA_rot/${SLURM_ARRAY_JOB_ID}}"
 mkdir -p "${results_dir}"
 
-# Override with: sbatch --export=ALL,EG3D_SA_SECONDS=900
-python3 - "${instance}" "${results_dir}/${name}.json" "${EG3D_SA_SECONDS:-43200}" <<'PY'
+# Override with: sbatch --export=ALL,EG3D_SA_SECONDS=900,EG3D_SA_MOVE_PROFILE=tuned
+python3 - "${instance}" "${results_dir}/${name}.json" "${EG3D_SA_SECONDS:-300}" <<'PY'
 import importlib.util
 import json
 import math
@@ -60,6 +60,49 @@ array_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
 spec = importlib.util.spec_from_file_location("mhkp_sa", base / "3DMHKP-SA.py")
 sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
+
+move_profile = os.environ.get("EG3D_SA_MOVE_PROFILE", "tuned")
+base_weights = dict(sa.MOVE_WEIGHTS)
+profile_weights = {
+    "o1_p1_d1_o4": {
+        **base_weights,
+        "relocate": 0,
+        "swap": 0,
+        "2opt": 1,
+        "promote": 1,
+        "demote":1,
+        "orient": 4,
+        "container": 0.0,
+    },
+    "s1_p1_d_1_o4": {
+        **base_weights,
+        "relocate": 0,
+        "swap": 1,
+        "2opt": 0,
+        "promote": 1,
+        "demote": 1,
+        "orient": 4,
+        "container": 0.0,
+    },
+    "s1_o1_p1_d1_o4": {
+    **base_weights,
+    "relocate": 1,
+    "swap": 1,
+    "2opt": 1,
+    "promote": 1,  
+    "demote": 1,  
+    "orient": 4,   
+    "container": 0,
+},
+
+}
+profile_weights["tuned"] = profile_weights["s1_o1_p1_d1_o4"]
+if move_profile not in profile_weights:
+    raise SystemExit("Unknown EG3D_SA_MOVE_PROFILE: " + move_profile)
+selected_weights = profile_weights[move_profile]
+if selected_weights is not None:
+    sa.MOVE_WEIGHTS.clear()
+    sa.MOVE_WEIGHTS.update(selected_weights)
 
 seed = 30_000_000 + array_id
 random.seed(seed)
@@ -114,6 +157,7 @@ row = {
     "container": container,
     "item_count": len(inst["boxes"]),
     "allow_rotations": True,
+    "move_profile": move_profile,
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,

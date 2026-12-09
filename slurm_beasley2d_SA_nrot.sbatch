@@ -133,14 +133,9 @@ spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
 sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
 
-move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "baseline")
+move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "tuned")
 base_weights = dict(sa.MOVE_WEIGHTS)
 profile_weights = {
-    "baseline": None,
-    "2opt": {
-        **base_weights,
-        "2opt": 1.0,
-    },
     "tuned": {
         **base_weights,
         "relocate": 0,
@@ -151,9 +146,19 @@ profile_weights = {
         "orient": 0.0,
         "container": 0.0,
     },
+    "orient2": {
+        **base_weights,
+        "relocate": 0,
+        "swap": 1,
+        "2opt": 1,
+        "promote": 1,
+        "demote": 1,
+        "orient": 2,
+        "container": 0.0,
+    },
 }
 if move_profile not in profile_weights:
-    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be baseline, 2opt or tuned")
+    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be tuned or orient2")
 selected_weights = profile_weights[move_profile]
 if selected_weights is not None:
     sa.MOVE_WEIGHTS.clear()

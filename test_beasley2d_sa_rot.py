@@ -69,26 +69,61 @@ class RotationArrayMappingTests(unittest.TestCase):
                 exec(mapping, {"os": SimpleNamespace(
                     environ={"SLURM_ARRAY_TASK_ID": str(task_id)})})
 
-    def test_move_profile_is_opt_in(self):
-        for script in (SCRIPT, ROOT / "slurm_beasley2d_SA.sbatch"):
+    def test_fixed_orientation_move_profile_is_opt_in(self):
+        script = ROOT / "slurm_beasley2d_SA.sbatch"
+        body = script.read_text(encoding="utf-8").rsplit("python3 - <<'PY'\n", 1)[1]
+        start = body.index('move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE"')
+        end = body.index("\ninstance_file = BASE", start)
+        configure = compile(body[start:end], str(script), "exec")
+        for profile in (None, "baseline", "2opt"):
+            with self.subTest(profile=profile):
+                env = {} if profile is None else {"BEASLEY_SA_MOVE_PROFILE": profile}
+                weights = {"relocate": 0.0, "2opt": 0.0, "swap": 1.0}
+                namespace = {"os": SimpleNamespace(environ=env),
+                             "sa": SimpleNamespace(MOVE_WEIGHTS=weights)}
+                exec(configure, namespace)
+                self.assertEqual(weights["2opt"], 1.0 if profile == "2opt" else 0.0)
+                self.assertEqual(weights["relocate"], 0.0)
+                self.assertEqual(weights["swap"], 1.0)
+        with self.assertRaises(SystemExit):
+            exec(configure, {"os": SimpleNamespace(
+                environ={"BEASLEY_SA_MOVE_PROFILE": "invalid"}),
+                "sa": SimpleNamespace(MOVE_WEIGHTS={})})
+
+    def test_orient2_profile_in_both_scripts(self):
+        for script in (SCRIPT, ROOT / "slurm_beasley2d_SA_nrot.sbatch"):
             body = script.read_text(encoding="utf-8").rsplit("python3 - <<'PY'\n", 1)[1]
             start = body.index('move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE"')
             end = body.index("\ninstance_file = BASE", start)
             configure = compile(body[start:end], str(script), "exec")
-            for profile in (None, "baseline", "2opt"):
-                with self.subTest(script=script.name, profile=profile):
-                    env = {} if profile is None else {"BEASLEY_SA_MOVE_PROFILE": profile}
-                    weights = {"relocate": 0.0, "2opt": 0.0, "swap": 1.0}
-                    namespace = {"os": SimpleNamespace(environ=env),
-                                 "sa": SimpleNamespace(MOVE_WEIGHTS=weights)}
-                    exec(configure, namespace)
-                    self.assertEqual(weights["2opt"], 1.0 if profile == "2opt" else 0.0)
-                    self.assertEqual(weights["relocate"], 0.0)
-                    self.assertEqual(weights["swap"], 1.0)
-            with self.assertRaises(SystemExit):
-                exec(configure, {"os": SimpleNamespace(
-                    environ={"BEASLEY_SA_MOVE_PROFILE": "invalid"}),
-                    "sa": SimpleNamespace(MOVE_WEIGHTS={})})
+            weights = {"other": 2.0}
+            exec(configure, {"os": SimpleNamespace(
+                environ={"BEASLEY_SA_MOVE_PROFILE": "orient2"}),
+                "sa": SimpleNamespace(MOVE_WEIGHTS=weights)})
+            self.assertEqual(weights, {"other": 2.0, "relocate": 0, "swap": 1,
+                                       "2opt": 1, "promote": 1, "demote": 1,
+                                       "orient": 2, "container": 0.0})
+
+    def test_rotation_move_profiles(self):
+        body = SCRIPT.read_text(encoding="utf-8").rsplit("python3 - <<'PY'\n", 1)[1]
+        start = body.index('move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE"')
+        end = body.index("\ninstance_file = BASE", start)
+        configure = compile(body[start:end], str(SCRIPT), "exec")
+        base = {"relocate": 0.0, "2opt": 0.0, "swap": 1.0, "other": 2.0}
+        tuned = {**base, "relocate": 0, "swap": 0.25, "2opt": 0.25,
+                 "promote": 1, "demote": 1, "orient": 0.0, "container": 0.0}
+        for profile, expected in ((None, tuned), ("tuned", tuned),
+                                  ("baseline", base), ("2opt", {**base, "2opt": 1.0})):
+            with self.subTest(profile=profile):
+                env = {} if profile is None else {"BEASLEY_SA_MOVE_PROFILE": profile}
+                weights = dict(base)
+                exec(configure, {"os": SimpleNamespace(environ=env),
+                                 "sa": SimpleNamespace(MOVE_WEIGHTS=weights)})
+                self.assertEqual(weights, expected)
+        with self.assertRaises(SystemExit):
+            exec(configure, {"os": SimpleNamespace(
+                environ={"BEASLEY_SA_MOVE_PROFILE": "invalid"}),
+                "sa": SimpleNamespace(MOVE_WEIGHTS={})})
 
     def test_seed_offset_preserves_default_and_validates_input(self):
         for script in (SCRIPT, ROOT / "slurm_beasley2d_SA.sbatch"):

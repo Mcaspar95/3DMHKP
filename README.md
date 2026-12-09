@@ -47,6 +47,11 @@ Results and verified placements are saved in `results_EG2D_opt/`. Check
 task exits unsuccessfully after writing its incumbent and dual bound (null if
 unavailable). Larger instances may need substantially more time or memory.
 
+For the EG2D SA scripts, set `EG2D_SA_MOVE_PROFILE=orient2` when submitting
+`slurm_eg2d_SA_rot.sbatch` or `slurm_eg2d_SA_nrot.sbatch` to use the orient2
+weights. The default retains the baseline weights; the orientation move is
+disabled for non-rotating instances.
+
 ## Beasley 2D exact optimization
 
 Submit `sbatch slurm_beasley2d_opt.sbatch` from the repository root to process
@@ -87,9 +92,10 @@ run `ngcutfs1`.
 Results and a dependent summary are written to
 `results_Beasley2D_SA/<array-job-id>/`.
 
-Both jobs support an experimental 2-opt move profile, for example:
-`BEASLEY_SA_MOVE_PROFILE=2opt sbatch slurm_beasley2d_SA.sbatch`.
-The default `baseline` profile preserves the existing moves. Each result
+The rotation and non-rotation SA scripts default to the `tuned` move profile.
+Both also support `orient2`, for example:
+`BEASLEY_SA_MOVE_PROFILE=orient2 sbatch slurm_beasley2d_SA_rot.sbatch`.
+The orientation move is disabled for non-rotating instances. Each result
 records the profile, move weights and seed. Set `BEASLEY_SA_SEED_OFFSET` to
 an integer to try another seed; use the same offset for paired baseline and
 2-opt jobs. Compare multiple seeds with the same time budget before drawing

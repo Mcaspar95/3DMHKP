@@ -129,6 +129,20 @@ spec = importlib.util.spec_from_file_location("mhkp_sa", base / "3DMHKP-SA.py")
 sa = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sa)
 
+move_profile = os.environ.get("EG2D_SA_MOVE_PROFILE", "orient2")
+if move_profile == "orient2":
+    sa.MOVE_WEIGHTS.update({
+        "relocate": 0,
+        "swap": 1,
+        "2opt": 1,
+        "promote": 1,
+        "demote": 1,
+        "orient": 2,
+        "container": 0.0,
+    })
+elif move_profile != "baseline":
+    raise SystemExit("EG2D_SA_MOVE_PROFILE must be baseline or orient2")
+
 width, height, items = eg2d_opt.read_instance(instance_path)
 
 by_type = {}
@@ -190,6 +204,8 @@ row = {
     "container": [width, height],
     "item_count": len(items),
     "allow_rotations": True,
+    "move_profile": move_profile,
+    "move_weights": result.get("sa", {}).get("move_weights"),
     "status": "optimal" if result.get("optimal") else "not_proven",
     "proven_optimal": bool(result.get("optimal")),
     "value": value,
