@@ -39,6 +39,7 @@ def main():
                 f.write(adapter)
         build = ROOT / 'vendor/highs-build'
         command = ['cmake', '-S', str(source), '-B', str(build),
+                   '-DCMAKE_INSTALL_LIBDIR=lib',
                    '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_CXX=ON',
                    '-DBUILD_SHARED_LIBS=ON', '-DBUILD_SHARED_EXTRAS_LIB=OFF',
                    '-DBUILD_TESTING=OFF', '-DBUILD_EXTRA_UNIT_TESTS=OFF',

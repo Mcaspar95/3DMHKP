@@ -171,7 +171,10 @@ can hide the C API, so `prepare_runtime.py` compiles the bundled official HiGHS
 1.16.0 source with a 32-bit integer ABI and a private library name,
 **`libhighs_ep3.so.1.16.0`**. The name avoids collision with OR-Tools' own HiGHS
 library. It checks version/ABI and imports both engines together before writing
-`runtime.json`. Do not substitute an arbitrary `libhighs.so`.
+`runtime.json`. Do not substitute an arbitrary `libhighs.so`. Setup explicitly
+sets `CMAKE_INSTALL_LIBDIR=lib` so the library is built at the expected path even
+on systems whose default is `lib64`. Rerun `prepare_runtime.py` after updating
+from an earlier setup script; the existing build directory can be reused.
 
 The original patch is in `linux_loader.patch`, and the exact CMake name adapter
 is in `highs_build_adapter.txt`. `runtime.json` is generated locally and contains
