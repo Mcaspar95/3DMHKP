@@ -3,7 +3,7 @@
 #SBATCH --array=0-79
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=4G
+#SBATCH --mem=3G
 #SBATCH --time=2:00:00
 #SBATCH --mail-type=END,FAIL
 ##SBATCH --constraint="EPYC_7262"
@@ -50,7 +50,7 @@ results_dir="${SLURM_SUBMIT_DIR}/results_EG2D_anchor_SA_rot/${SLURM_ARRAY_JOB_ID
 mkdir -p "${results_dir}"
 
 # Override with sbatch --export=ALL,EG2D_ANCHOR_SA_SECONDS=3600.
-python3 - "${instance}" "${results_dir}/${name}.json" "${EG2D_ANCHOR_SA_SECONDS:-180}" <<'PY'
+python3 - "${instance}" "${results_dir}/${name}.json" "${EG2D_ANCHOR_SA_SECONDS:-3600}" <<'PY'
 import math
 import os
 import sys
