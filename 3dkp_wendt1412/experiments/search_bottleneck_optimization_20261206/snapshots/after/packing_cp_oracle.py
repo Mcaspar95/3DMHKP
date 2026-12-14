@@ -1,0 +1,88 @@
+"""Exact mandatory-item CP-SAT oracle with normal-pattern domains.
+
+Compaction gives coordinates that are subset sums of other item extents.
+All orientations are included, at most one extent per item. Oversized domains
+fall back to the full interval. Cumulative cross-sections are necessary
+conditions; no projected non-overlap restriction is imposed.
+"""
+import itertools
+import math
+import time
+
+
+def normal_values(choices,item,axis,limit,max_capacity=20000):
+    if limit>max_capacity:return None
+    bits=1;mask=(1<<(limit+1))-1
+    for j,opts in choices.items():
+        if j==item:continue
+        previous=bits
+        for size in {o[axis] for o in opts}:
+            if size<=limit:bits|=previous<<size
+        bits&=mask
+    return [v for v in range(limit+1) if bits>>v&1]
+
+
+def packing_oracle(payload,selected,time_limit=5,seed=0,hints=None):
+    from ortools.sat.python import cp_model as cp
+    from packing_geometry import orientations,validate_packing
+    started=time.perf_counter();deadline=started+time_limit
+    ids=sorted(set(map(int,selected)));C=payload['container'];items=payload['items']
+    if not ids:return dict(status='FEASIBLE',packing=[],core=[])
+    if time_limit<=0:return dict(status='UNKNOWN',packing=None,core=[])
+    if sum(math.prod(items[i][0]) for i in ids)>math.prod(C):
+        core=list(ids);volume=sum(math.prod(items[i][0]) for i in core)
+        for i in list(core):
+            if volume-math.prod(items[i][0])>math.prod(C):
+                core.remove(i);volume-=math.prod(items[i][0])
+        return dict(status='INFEASIBLE',packing=None,core=core,proof='volume')
+    choices={i:orientations(items[i][0],C,payload['allow_rotations']) for i in ids}
+    for i,opts in choices.items():
+        if not opts:return dict(status='INFEASIBLE',packing=None,core=[i],proof='individual fit')
+    model=cp.CpModel();pos={};dims={};orient={};intervals=[[] for _ in C];demands=[[] for _ in C]
+    domain_sizes=[]
+    for i in ids:
+        opts=choices[i];orient[i]=[model.new_bool_var(f'o{i}_{j}') for j in range(len(opts))]
+        model.add_exactly_one(orient[i]);dims[i]=[];pos[i]=[]
+        for k in range(3):
+            lo=min(o[k] for o in opts);hi=max(o[k] for o in opts)
+            d=model.new_int_var(lo,hi,f'd{i}_{k}')
+            model.add(d==cp.LinearExpr.weighted_sum(orient[i],[o[k] for o in opts]));dims[i].append(d)
+            values=normal_values(choices,i,k,C[k]-lo)
+            p=model.new_int_var(0,C[k]-lo,f'p{i}_{k}') if values is None else model.new_int_var_from_domain(cp.Domain.from_values(values),f'p{i}_{k}')
+            pos[i].append(p);model.add(p+d<=C[k]);domain_sizes.append(C[k]-lo+1 if values is None else len(values))
+            for j,o in enumerate(opts):
+                intervals[k].append(model.new_optional_fixed_size_interval_var(p,o[k],orient[i][j],f'int{i}_{j}_{k}'))
+                demands[k].append(math.prod(o[a] for a in range(3) if a!=k))
+    for i,j in itertools.combinations(ids,2):
+        sep=[]
+        shape=lambda a:tuple(sorted(a)) if payload['allow_rotations'] else tuple(a)
+        same=shape(items[i][0])==shape(items[j][0])
+        for k in range(3):
+            if min(o[k] for o in choices[i])+min(o[k] for o in choices[j])>C[k]:continue
+            for left,right in ((i,j),(j,i)):
+                if same and k==0 and left==j:continue
+                lit=model.new_bool_var(f's{left}_{right}_{k}')
+                model.add(pos[left][k]+dims[left][k]<=pos[right][k]).only_enforce_if(lit);sep.append(lit)
+        model.add_bool_or(sep)
+        if same:model.add(pos[i][0]<=pos[j][0])
+    for k in range(3):model.add_cumulative(intervals[k],demands[k],math.prod(C[a] for a in range(3) if a!=k))
+    # Coordinate hints need not be compacted; retain only orientation hints.
+    for hint in hints or []:
+        i=hint['item']
+        if i in orient:
+            for j,o in enumerate(choices[i]):model.add_hint(orient[i][j],int(tuple(hint['dimensions'])==tuple(o)))
+    setup=time.perf_counter()-started;remaining=deadline-time.perf_counter()
+    meta=dict(setup_seconds=setup,coordinate_domain_values=sum(domain_sizes),mandatory_items=len(ids))
+    if remaining<=0:return dict(status='UNKNOWN',packing=None,core=[],**meta)
+    solver=cp.CpSolver();solver.parameters.num_search_workers=1;solver.parameters.random_seed=seed
+    solver.parameters.max_time_in_seconds=remaining
+    status=solver.solve(model);meta.update(branches=solver.num_branches,solver_seconds=solver.wall_time)
+    if status==cp.MODEL_INVALID:raise RuntimeError('Invalid oracle model: '+solver.solution_info())
+    if status in (cp.OPTIMAL,cp.FEASIBLE):
+        packing=[dict(item=i,position=[int(solver.value(v)) for v in pos[i]],dimensions=[int(solver.value(v)) for v in dims[i]]) for i in ids]
+        validate_packing(payload,packing)
+        return dict(status='FEASIBLE',packing=packing,core=[],**meta)
+    if status==cp.INFEASIBLE:
+        # Mandatory selected items make the whole selection a valid core.
+        return dict(status='INFEASIBLE',packing=None,core=ids,proof='CP-SAT mandatory selection',**meta)
+    return dict(status='UNKNOWN',packing=None,core=[],**meta)

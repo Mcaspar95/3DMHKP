@@ -1,0 +1,33 @@
+{
+  "trucks": 5,
+  "container": [
+    28,
+    18,
+    12
+  ],
+  "capacity": 160,
+  "types": 50,
+  "arrival": "uniform IID with replacement",
+  "horizons": [
+    50,
+    100
+  ],
+  "assignments": "irrevocable",
+  "eligibility": "all 50 customers for every truck",
+  "training_contexts": 2000,
+  "regression_train_fraction": 0.8,
+  "future_scenarios": 4,
+  "features": 726,
+  "model": "Ridge linear regression on nonlinear fleet features",
+  "objective": "Level squared error plus 100 times within-context centered error",
+  "ridges": [
+    1,
+    10,
+    100
+  ],
+  "development_streams": 100,
+  "training_seed": 381715,
+  "development_seed": 381716,
+  "workers": 4,
+  "packing": "Frozen existing certificates including overlap supplements; uncertified assignments declined"
+}

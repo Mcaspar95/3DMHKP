@@ -3,7 +3,7 @@
 #SBATCH --array=0-59
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=6G
+#SBATCH --mem=4G
 #SBATCH --time=2:00:00
 #SBATCH --mail-type=END,FAIL
 ##SBATCH --constraint="EPYC_7262"
@@ -31,7 +31,7 @@ if [[ ! "${SLURM_ARRAY_TASK_ID}" =~ ^[0-9]+$ ]] || \
     exit 1
 fi
 if ! command -v cc >/dev/null 2>&1; then
-    echo "Anchor SA requires a C compiler (cc) for src_wendt/native_decoder.c" >&2
+    echo "Anchor SA requires a C compiler (cc) for 3dkp_wendt1412/native_decoder.c" >&2
     exit 1
 fi
 
@@ -43,6 +43,7 @@ mkdir -p "${results_dir}"
 # Override with sbatch --export=ALL,EG3D_ANCHOR_SA_SECONDS=3600.
 python3 - "${instance}" "${results_dir}/${name}.json" "${EG3D_ANCHOR_SA_SECONDS:-300}" <<'PY'
 import importlib.util
+import json
 import math
 import os
 import sys
@@ -50,11 +51,41 @@ import time
 from pathlib import Path
 
 base = Path(os.environ["SLURM_SUBMIT_DIR"])
-sys.path.insert(0, str(base / "src_wendt"))
+sys.path.insert(0, str(base / "3dkp_wendt1412"))
 from anchor_sa import anchor_repair_simulated_annealing
-from cpu_support import audit, save
 from metaheuristics import validate_solution
 from native_decoder import BACKEND, NativeDecoder
+
+
+def save(path: Path, value: dict):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2, allow_nan=False))
+    tmp.replace(path)
+
+
+def audit(instance: dict, packing: dict) -> float:
+    seen = set()
+    revenue = 0
+    for vehicle, boxes in packing.items():
+        container = instance["vehicles"][int(vehicle)]
+        for index, box in enumerate(boxes):
+            customer = box["customer"]
+            position = box["position"]
+            dims = box["dims"]
+            if customer in seen:
+                raise ValueError("duplicate customer")
+            seen.add(customer)
+            if sorted(dims) != sorted(instance["items"][customer]):
+                raise ValueError("changed box dimensions")
+            if not all(0 <= position[a] and position[a] + dims[a] <= container[a] for a in range(3)):
+                raise ValueError("wall violation")
+            for other in boxes[index + 1:]:
+                q, e = other["position"], other["dims"]
+                if not any(position[a] + dims[a] <= q[a] or q[a] + e[a] <= position[a] for a in range(3)):
+                    raise ValueError("overlap")
+            revenue += instance["revenues"][customer]
+    return revenue
 
 if BACKEND is None:
     NativeDecoder()
@@ -113,8 +144,8 @@ solution = anchor_repair_simulated_annealing(
     iterations=10**18,
     seed=seed,
     time_limit=seconds,
-    population_size=1,
-    cotrans_probability=0,
+    population_size=50,
+    cotrans_probability=0.1,
     allow_rotations=True,
     best_observer=observe_best,
 )
@@ -151,7 +182,7 @@ result = {
     "iterations": solution.search_steps,
     "population_size": 1,
     "cotrans_probability": 0,
-    "cooling_rate": 0.9999,
+    "cooling_rate": 0.9995,
     "final_temperature": solution.temperature,
     "acceptance_rate": solution.acceptance_rate,
     "seed": seed,
