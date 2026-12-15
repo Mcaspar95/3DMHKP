@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as tmp:
     exe = folder / 'verify'
     subprocess.run(['cc','-O2','-std=c99','-DANCHOR_VERIFY','-fsanitize=address,undefined',
                     '-fno-sanitize-recover=all',root/'src/anchor_sa.c','-lm','-o',exe],check=True)
-    for k,n in enumerate((1,2,7,8,9,16,20,21,22,31,32,33,40,60,63,64,65,66,100,127,128,60,60)):
+    for k,n in enumerate((1,2,7,8,9,16,20,21,22,31,32,33,40,60,63,64,65,66,100,127,128,60,60,129,130,191,192,193,199,200)):
         size = (32767 if k == 21 else 40000 if k == 22 else 100)
         path = folder / 'instance.txt'
         lines = [f'{n} {size} {size} {size}']

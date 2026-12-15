@@ -36,7 +36,7 @@ def supported(instance, options):
             or instance.get('weight_capacity') is not None
             or options['population_size']!=1 or options['cotrans_probability']!=0
             or options['cooperative_interval']!=1 or not options['allow_unassigned']
-            or options['constructive_seed'] or not 1<=len(instance['items'])<=128):return False
+            or options['constructive_seed'] or not 1<=len(instance['items'])<=200):return False
     if any(options[k] is not None for k in ('population_temperature_control',
             'individual_temperature_control','best_observer','diagnostics_observer')):return False
     seed=options['seed']

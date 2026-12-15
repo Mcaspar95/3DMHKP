@@ -215,7 +215,7 @@ def anchor_repair_simulated_annealing(
             raise ValueError("Timed AnchorSA schedules control temperature and cooling automatically")
         if not supported(instance, options):
             raise ValueError("Timed AnchorSA requires native single-chain mode, one truck, "
-                             "zero travel cost, 1–128 boxes, integer profits, no weight capacity "
+                             "zero travel cost, 1–200 boxes, integer profits, no weight capacity "
                              "and an unsigned 64-bit seed. For other settings choose Manual / cooperative.")
         return run(instance, options, backend())
     if supported(instance, options):

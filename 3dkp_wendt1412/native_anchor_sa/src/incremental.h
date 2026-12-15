@@ -5,8 +5,10 @@
 #include <limits.h>
 #include "projections.h"
 
+#define ANCHOR_MASK_WORDS ((MAX_N + 63) / 64)
+
 typedef struct {
-    uint64_t before[MAX_N][2];  /* placed item IDs before each assigned item */
+    uint64_t before[MAX_N][ANCHOR_MASK_WORDS]; /* preceding placed item IDs */
     int index[MAX_N];           /* -1 means the assigned item failed to fit */
     Box boxes[MAX_N];
     int count;
@@ -59,20 +61,19 @@ static void anchor_decode(const Instance *in,const State *s,AnchorLayout *out,
 #else
     (void)compact;
 #endif
-    uint64_t mask[2]={0,0};
+    uint64_t mask[ANCHOR_MASK_WORDS]={0};
     int n=0, unchanged=base!=NULL;
     int64_t score=0;
     for (int k=0; k<in->n; ++k) {
         int i=s->order[k];
         if (!s->assignment[i]) continue;
-        out->before[i][0]=mask[0];
-        out->before[i][1]=mask[1];
+        memcpy(out->before[i],mask,sizeof mask);
         out->index[i]=-1;
         const int known=unchanged && prev->assignment[i];
         const int idx=known ? base->index[i] : -1;
         /* Extrema depend on the set of preceding boxes, not their order.
            A failed placement can be reused under the same conditions. */
-        if (known && mask[0]==base->before[i][0] && mask[1]==base->before[i][1]
+        if (known && !memcmp(mask,base->before[i],sizeof mask)
             && s->orientation[i]==prev->orientation[i] &&
             !memcmp(s->anchor+3*i,prev->anchor+3*i,3*sizeof(int))) {
             if (idx<0) continue;

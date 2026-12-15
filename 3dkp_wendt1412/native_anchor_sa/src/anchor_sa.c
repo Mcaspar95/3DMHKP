@@ -11,7 +11,7 @@
 #include <string.h>
 #include <math.h>
 #include "repair_core.h"
-#define MAX_N 128
+#define MAX_N 200
 /* Single-container, integer-profit Anchor-Repair SA. All search work is C.
    MT19937 and its integer/double draws reproduce Python random.Random(int).
    Benchmark scope: one chain, rotations optional, unassigned boxes allowed,

@@ -51,7 +51,7 @@ full reference decode and ordered geometry check of every changed proposal.
 For 1 to 64 items with container and item dimensions up to 32767, the ARM64
 build uses NEON and AVX-512BW builds use overlap masks. Larger inputs, other
 CPUs and builds with -DANCHOR_SCALAR use full-width incremental decoding.
-The single-container solver supports up to 128 items. No weights or routing.
+The single-container solver supports up to 200 items. No weights or routing.
 A faster search will make more proposals within a fixed wall-clock budget.
 Only fixed-temperature or iteration-indexed comparisons with identical proposal
 counts should be expected to reproduce the same state and RNG history.

@@ -5,7 +5,7 @@
 #include <string.h>
 #include <math.h>
 #include "native_anchor_repair.h"
-#define MAX_N 128
+#define MAX_N 200
 typedef struct { uint32_t mt[624]; int index; } RNG;
 typedef struct { int assignment[MAX_N],order[MAX_N],orientation[MAX_N],anchor[3*MAX_N]; } State;
 typedef struct { int n,cap[3],ids[MAX_N],base[3*MAX_N],options[MAX_N][6][3],counts[MAX_N]; int64_t profits[MAX_N],total; } Instance;
