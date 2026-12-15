@@ -17,24 +17,21 @@ result. These are upper bounds, not feasible packings or exact certificates.
 The cluster Python environment must contain NumPy and SciPy; `highspy` is
 optional. The `packing-bounds-1.0.0` release directory is not needed.
 
-For both enhanced geometric searches with rotations, prepare the native
-`packing_bounds_0912` runtime once in the same shared checkout and Python
-environment as the array. This requires a C++17 compiler, CMake, GMP and Python
-development headers (see the [bundle instructions](./packing_bounds_0912/README.md)).
-From the repository root on the cluster:
+`slurm_eg3d_bounds_rot.sbatch` runs the native enhanced binary bound model on
+all 60 EP3 instances with rotations enabled. It computes an upper bound only;
+it does not search for a packing. Prepare the compatible HiGHS 1.16.0 runtime
+once on the cluster, then submit from the repository root:
 
 ```bash
-source /home/mcaspar/3DMHKP314/bin/activate
-(cd packing_bounds_0912 && python3 -m pip install -r requirements-benchmark.txt && python3 prepare_runtime.py) &&
-  sbatch slurm_eg3d_bounds_rot.sbatch
+source /home/mcaspar/.3DMHKP314/bin/activate
+python3 3dkp_wendt1412/prepare_native_bounds_runtime.py
+sbatch slurm_eg3d_bounds_rot.sbatch
 ```
 
-Once prepared, only the `sbatch` command is needed. Each of the 60 tasks runs
-integrated and decomposed search sequentially with **3,600 seconds each**
-(`EG3D_BOUNDS_SECONDS` overrides the per-model budget). Both checked records
-and solver logs are in `results_EG3D_bounds_rot/<array-job-id>/runs/`. The
-per-instance JSON one directory above combines the highest feasible profit
-and lowest upper bound; equality proves optimality.
+Runtime preparation requires CMake and a C++17 compiler. The batch job also
+needs GMP development headers and Python development headers to build the
+native bounds extension on first use (cached per node). Results are written to
+`results_EG3D_native_bounds_rot/<array-job-id>/`, one JSON per instance.
 
 For exact packings of the 20 `ep3-20` instances, submit
 `sbatch slurm_eg3d_opt.sbatch` from the repository root. Each array task runs
