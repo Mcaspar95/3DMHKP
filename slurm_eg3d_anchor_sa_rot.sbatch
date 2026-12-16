@@ -31,7 +31,11 @@ if [[ ! "${SLURM_ARRAY_TASK_ID}" =~ ^[0-9]+$ ]] || \
     exit 1
 fi
 if ! command -v cc >/dev/null 2>&1; then
-    echo "Anchor SA requires a C compiler (cc) for 3dkp_wendt1412/native_decoder.c" >&2
+    echo "Anchor SA requires a C compiler (cc) for 3dkp_wendt1412/native_anchor_core.c" >&2
+    exit 1
+fi
+if [ ! -f "${SLURM_SUBMIT_DIR}/3dkp_wendt1412/native_anchor_core.c" ]; then
+    echo "Missing native Anchor-SA sources in ${SLURM_SUBMIT_DIR}/3dkp_wendt1412" >&2
     exit 1
 fi
 
@@ -54,7 +58,7 @@ base = Path(os.environ["SLURM_SUBMIT_DIR"])
 sys.path.insert(0, str(base / "3dkp_wendt1412"))
 from anchor_sa import anchor_repair_simulated_annealing
 from metaheuristics import validate_solution
-from native_decoder import BACKEND, NativeDecoder
+from native_anchor import backend
 
 
 def save(path: Path, value: dict):
@@ -87,9 +91,6 @@ def audit(instance: dict, packing: dict) -> float:
             revenue += instance["revenues"][customer]
     return revenue
 
-if BACKEND is None:
-    NativeDecoder()
-    raise RuntimeError("The native anchor decoder was not initialized")
 
 path = Path(sys.argv[1])
 output = Path(sys.argv[2])
@@ -128,10 +129,13 @@ instance = {
 
 seed = 30_000_000 + int(os.environ["SLURM_ARRAY_TASK_ID"])
 history = []
+# Compile/load before timing. Timed schedules require native mode and do not fall back.
+backend()
 started = time.monotonic()
 
 
-def observe_best(solution):
+def observe_best(snapshot):
+    solution = snapshot.best_feasible_solution
     if not history or solution.revenue > history[-1]["value"]:
         history.append({
             "seconds": time.monotonic() - started,
@@ -144,12 +148,15 @@ solution = anchor_repair_simulated_annealing(
     iterations=10**18,
     seed=seed,
     time_limit=seconds,
-    population_size=50,
-    cotrans_probability=0.1,
+    population_size=1,
+    cotrans_probability=0.0,
     allow_rotations=True,
-    best_observer=observe_best,
+    schedule="reheating",
+    progress_callback=observe_best,
 )
 runtime = time.monotonic() - started
+if not history or solution.revenue > history[-1]["value"]:
+    history.append({"seconds": runtime, "value": solution.revenue})
 validate_solution(instance, solution)
 packing = {
     str(vehicle): [
@@ -169,7 +176,7 @@ result = {
     "instance": path.stem,
     "source": "Egeblad/ep3",
     "source_file": str(path),
-    "solver": "anchor_repair_simulated_annealing",
+    "solver": "3dkp_wendt1412.native_anchor_sa",
     "status": "complete",
     "value_mode": "flat",
     "allow_rotations": True,
@@ -179,10 +186,11 @@ result = {
     "runtime_seconds": runtime,
     "time_limit_seconds": seconds,
     "best_found_seconds": history[-1]["seconds"],
+    "best_found_time_note": "First observed in a native progress snapshot; actual discovery may be earlier.",
     "iterations": solution.search_steps,
-    "population_size": 50,
-    "cotrans_probability": 0.1,
-    "cooling_rate": 0.9995,
+    "population_size": 1,
+    "cotrans_probability": 0.0,
+    "schedule": "reheating",
     "final_temperature": solution.temperature,
     "acceptance_rate": solution.acceptance_rate,
     "seed": seed,

@@ -52,9 +52,21 @@ instance="${instances[${SLURM_ARRAY_TASK_ID}]}"
 name="$(basename "${instance}" .2kp)"
 results_dir="${SLURM_SUBMIT_DIR}/results_EG2D_anchor_SA_nrot/${SLURM_ARRAY_JOB_ID}"
 mkdir -p "${results_dir}"
+echo "Anchor SA task ${SLURM_ARRAY_TASK_ID}: ${name} -> ${results_dir}/${name}.json"
+trap 'echo "Anchor SA failed: task ${SLURM_ARRAY_TASK_ID}, instance ${name}, exit $?" >&2' ERR
+
+# Older native builds only tracked the first 128 item IDs during repair.
+if [[ "${name}" == ep2-200-* ]]; then
+    src="${SLURM_SUBMIT_DIR}/3dkp_wendt1412"
+    if ! grep -Eq '^#define MAX_N 200([[:space:]]|$)' "${src}/native_anchor_core.c" ||
+       ! grep -Fq 'mask[ANCHOR_MASK_WORDS]' "${src}/native_anchor_sa/src/incremental.h"; then
+        echo "200-item Anchor SA requires the complete 76ad5361 update. Sync 3dkp_wendt1412 including native_anchor_sa/src/incremental.h before resubmitting." >&2
+        exit 1
+    fi
+fi
 
 # Override with sbatch --export=ALL,EG2D_ANCHOR_SA_SECONDS=3600.
-python3 - "${instance}" "${results_dir}/${name}.json" "${EG2D_ANCHOR_SA_SECONDS:-600}" <<'PY'
+python3 -X faulthandler - "${instance}" "${results_dir}/${name}.json" "${EG2D_ANCHOR_SA_SECONDS:-600}" <<'PY'
 import csv
 import json
 import math
