@@ -4,10 +4,15 @@ Receives only instance, incumbent packing, seed and candidate cursor; no BKS dat
 import copy,itertools,json,math,os,random,sys,time
 from pathlib import Path
 from ortools.sat.python import cp_model
+if __package__:
+ from .anchor_input import orientations, read_records
+else:
+ from anchor_input import orientations, read_records
+
 def solve_fixed(data,packing,target,limit,deadline,random_seed):
  m=cp_model.CpModel();cap=data['containers']['1'];old={p['customer']:p for p in packing};pos={};dim={};moved={}
  for i in target:
-  options=list(dict.fromkeys(itertools.permutations(data['items'][str(i)])))
+  options=orientations(data['items'][str(i)],data.get('planar',False))
   pos[i]=[m.new_int_var(0,cap[a],f'p{i}_{a}') for a in range(3)]
   dim[i]=[m.new_int_var(min(o[a] for o in options),max(o[a] for o in options),f'd{i}_{a}') for a in range(3)]
   m.add_allowed_assignments(dim[i],options)
@@ -37,7 +42,7 @@ def solve_fixed(data,packing,target,limit,deadline,random_seed):
 def solve_optional(data,packing,free_limit,deadline,random_seed):
  m=cp_model.CpModel();old={p['customer']:p for p in packing};cap=data['containers']['1'];selected={};pos={};dim={};fixed={};ids=sorted(map(int,data['items']))
  for i in ids:
-  selected[i]=m.new_bool_var(f'sel{i}');options=list(dict.fromkeys(itertools.permutations(data['items'][str(i)])))
+  selected[i]=m.new_bool_var(f'sel{i}');options=orientations(data['items'][str(i)],data.get('planar',False))
   pos[i]=[m.new_int_var(0,cap[a],f'p{i}_{a}') for a in range(3)];dim[i]=[m.new_int_var(min(o[a] for o in options),max(o[a] for o in options),f'd{i}_{a}') for a in range(3)]
   m.add_allowed_assignments(dim[i],options)
   for a in range(3):m.add(pos[i][a]+dim[i][a]<=cap[a]).only_enforce_if(selected[i])
@@ -90,10 +95,8 @@ def peel(boxes):
  return [b['customer'] for b in placed]
 
 def read_input(path):
- words=list(map(int,Path(path).read_text().split()));n,*cap=words[:4]
- assert len(words)==4+5*n
- records=[words[4+5*i:9+5*i] for i in range(n)]
- return dict(containers={'1':cap},items={str(r[0]):r[1:4] for r in records},revenues={str(r[0]):r[4] for r in records}),[r[0] for r in records]
+ cap,records,planar=read_records(path)
+ return dict(planar=planar,containers={'1':cap},items={str(r[0]):r[1:4] for r in records},revenues={str(r[0]):r[4] for r in records}),[r[0] for r in records]
 
 def encode(data,ids,packing,deadline):
  boxes=copy.deepcopy(packing);rng=random.Random(1);n=len(ids);index={v:i for i,v in enumerate(ids)}
@@ -104,7 +107,7 @@ def encode(data,ids,packing,deadline):
   if order is None:continue
   assigned=[0]*n;orientation=[0]*n;anchors=[[0,0,0] for _ in ids]
   for b in packed:
-   i=index[b['customer']];assigned[i]=1;anchors[i]=b['position'];orientation[i]=list(dict.fromkeys(itertools.permutations(data['items'][str(b['customer'])]))).index(tuple(b['dims']))
+   i=index[b['customer']];assigned[i]=1;anchors[i]=b['position'];orientation[i]=orientations(data['items'][str(b['customer'])],data.get('planar',False)).index(tuple(b['dims']))
   return assigned+[index[i] for i in order]+[index[i] for i in ids if i not in order]+orientation+sum(anchors,[])
  return None
 

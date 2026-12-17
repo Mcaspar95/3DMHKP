@@ -26,6 +26,17 @@ class TemperatureTests(unittest.TestCase):
         audit_run(path,self.inp,1)
         return json.loads((path/'result.json').read_text())
 
+    def test_planar_audit(self):
+        self.inp=root/'inputs/rectangles-12.txt'
+        for rotate in (True,False):
+            path=self.work/str(rotate)
+            subprocess.run([self.exe,'--input',self.inp,'--seconds','.15','--output',path,
+                            *([] if rotate else ['--no-rotations'])],check=True,capture_output=True)
+            audit_run(path,self.inp,.15)
+            result=json.loads((path/'result.json').read_text())
+            self.assertEqual(result['dimensions'],2)
+            self.assertEqual(result['rotations'],rotate)
+
     def test_default(self):
         r=self.solve()
         ratio=sum(item['profit'] for item in load_input(self.inp)['items'].values())/633223

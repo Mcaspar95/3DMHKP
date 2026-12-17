@@ -10,101 +10,56 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include "repair_core.h"
-#define MAX_N 200
-/* Single-container, integer-profit Anchor-Repair SA. All search work is C.
-   MT19937 and its integer/double draws reproduce Python random.Random(int).
-   Benchmark scope: one chain, rotations optional, unassigned boxes allowed,
-   no routing, no weights, no population cooperation. */
-typedef struct { uint32_t mt[624]; int index; } RNG;
-typedef struct { int assignment[MAX_N],order[MAX_N],orientation[MAX_N],anchor[3*MAX_N]; } State;
-typedef struct { int n,cap[3],ids[MAX_N],base[3*MAX_N],options[MAX_N][6][3],counts[MAX_N]; int64_t profits[MAX_N],total; } Instance;
+#include "state.h"
 static void die(const char *s){fprintf(stderr,"%s\n",s);exit(1);}
 static double clock_seconds(clockid_t clockid){struct timespec t;if(clock_gettime(clockid,&t))die("clock_gettime failed");return t.tv_sec+t.tv_nsec*1e-9;}
-static void mt_init(RNG *r,uint32_t seed){r->mt[0]=seed;for(int i=1;i<624;i++)r->mt[i]=1812433253U*(r->mt[i-1]^(r->mt[i-1]>>30))+(uint32_t)i;r->index=624;}
-static void rng_seed(RNG *r,uint64_t seed){
- uint32_t key[2]={(uint32_t)seed,(uint32_t)(seed>>32)};int size=key[1]?2:1;
- mt_init(r,19650218U);int i=1,j=0;
- for(int k=624;k;k--){r->mt[i]=(r->mt[i]^((r->mt[i-1]^(r->mt[i-1]>>30))*1664525U))+key[j]+(uint32_t)j;
-  i++;j++;if(i>=624){r->mt[0]=r->mt[623];i=1;}if(j>=size)j=0;}
- for(int k=623;k;k--){r->mt[i]=(r->mt[i]^((r->mt[i-1]^(r->mt[i-1]>>30))*1566083941U))-(uint32_t)i;
-  i++;if(i>=624){r->mt[0]=r->mt[623];i=1;}}
- r->mt[0]=0x80000000U;
-}
-static uint32_t rng_word(RNG *r){
- if(r->index>=624){
-  for(int i=0;i<624;i++){uint32_t y=(r->mt[i]&0x80000000U)|(r->mt[(i+1)%624]&0x7fffffffU);
-   r->mt[i]=r->mt[(i+397)%624]^(y>>1)^((y&1U)?0x9908b0dfU:0U);}
-  r->index=0;
- }
- uint32_t y=r->mt[r->index++];y^=y>>11;y^=(y<<7)&0x9d2c5680U;y^=(y<<15)&0xefc60000U;y^=y>>18;return y;
-}
-static uint32_t below(RNG *r,uint32_t n){int bits=0;for(uint32_t x=n;x;x>>=1)bits++;uint32_t x;do{x=rng_word(r)>>(32-bits);}while(x>=n);return x;}
-static double uniform(RNG *r){uint32_t a=rng_word(r)>>5,b=rng_word(r)>>6;return(a*67108864.0+b)/9007199254740992.0;}
 static uint64_t mix(uint64_t h,uint32_t v){return(h^v)*UINT64_C(1099511628211);}
 static uint64_t state_hash(const State *s,int n){uint64_t h=UINT64_C(1469598103934665603);for(int i=0;i<n;i++)h=mix(h,(uint32_t)s->assignment[i]);for(int i=0;i<n;i++)h=mix(h,(uint32_t)s->order[i]);for(int i=0;i<n;i++)h=mix(h,(uint32_t)s->orientation[i]);for(int i=0;i<3*n;i++)h=mix(h,(uint32_t)s->anchor[i]);return h;}
 static uint64_t rng_hash(const RNG *r){uint64_t h=UINT64_C(1469598103934665603);for(int i=0;i<624;i++)h=mix(h,r->mt[i]);return mix(h,(uint32_t)r->index);}
 static void read_instance(Instance *in,const char *path,int rotations){
  memset(in,0,sizeof(*in));FILE *f=fopen(path,"r");if(!f)die("Cannot open input");
- if(fscanf(f,"%d%d%d%d",&in->n,&in->cap[0],&in->cap[1],&in->cap[2])!=4||in->n<1||in->n>MAX_N)die("Invalid instance header");
+ if(fscanf(f,"%d",&in->n)!=1)die("Invalid instance header");
+ if(in->n<1||in->n>MAX_N)die("Expected 1 to 1024 boxes");
+ /* Count fields to preserve whitespace-separated legacy input. Read once,
+    bounding both the number of fields and each conversion. */
+ int64_t fields[3+5*MAX_N];
+ int count=0;
+ while(count<3+5*in->n && fscanf(f,"%"SCNd64,&fields[count])==1)++count;
+ char extra;if(fscanf(f," %c",&extra)==1 || ferror(f))die("Invalid or trailing input");
+ fclose(f);
+ int compact=count==2+4*in->n;
+ if(!compact && count!=3+5*in->n)die("Expected N W H and ID w h profit, or 3D records with depth");
+ for(int k=0;k<count;k++)if(fields[k]<INT_MIN||fields[k]>INT_MAX)die("Input outside int32 range");
+ int pos=0;
+ in->cap[0]=(int)fields[pos++];in->cap[1]=(int)fields[pos++];in->cap[2]=compact?1:(int)fields[pos++];
+ in->items=calloc(in->n,sizeof(AnchorItem));
+ if(!in->items)die("Cannot allocate instance");
  for(int a=0;a<3;a++)if(in->cap[a]<=0||in->cap[a]>=INT_MAX/4)die("Invalid container dimension");
  static const int perm[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};
  for(int i=0;i<in->n;i++){
-  int *d=in->base+3*i;
-  if(fscanf(f,"%d%d%d%d%"SCNd64,&in->ids[i],d,d+1,d+2,&in->profits[i])!=5)die("Invalid item record");
-  if(in->profits[i]<0||in->profits[i]>INT_MAX)die("Profit must be nonnegative int32");
-  for(int j=0;j<i;j++)if(in->ids[i]==in->ids[j])die("Duplicate customer ID");
+  int d[3]; AnchorItem *item=in->items+i;
+  item->id=(int)fields[pos++];
+  d[0]=(int)fields[pos++];d[1]=(int)fields[pos++];d[2]=compact?1:(int)fields[pos++];
+  item->profit=fields[pos++];
+  if(item->profit<0||item->profit>INT_MAX)die("Profit must be nonnegative int32");
+  for(int j=0;j<i;j++)if(item->id==in->items[j].id)die("Duplicate customer ID");
   for(int a=0;a<3;a++)if(d[a]<=0||d[a]>=INT_MAX/4)die("Invalid box dimension");
-  in->total+=in->profits[i];
+  in->total+=item->profit;
   for(int k=0;k<(rotations?6:1);k++){
    int v[3]={d[perm[k][0]],d[perm[k][1]],d[perm[k][2]]},duplicate=0;
-   for(int q=0;q<in->counts[i];q++)if(!memcmp(v,in->options[i][q],sizeof(v)))duplicate=1;
-   if(!duplicate)memcpy(in->options[i][in->counts[i]++],v,sizeof(v));
+   for(int q=0;q<item->count;q++)if(!memcmp(v,item->options[q],sizeof(v)))duplicate=1;
+   if(!duplicate)memcpy(item->options[item->count++],v,sizeof(v));
   }
  }
- char extra;if(fscanf(f," %c",&extra)==1)die("Unexpected trailing input");fclose(f);
-}
-static void initial_state(State *s,const Instance *in,RNG *r){
- memset(s,0,sizeof(*s));int n=in->n;
- for(int i=0;i<n;i++)s->assignment[i]=1+(int)below(r,1);
- for(int i=0;i<n;i++)s->order[i]=i;
- for(int i=n-1;i>0;i--){int j=(int)below(r,(uint32_t)i+1),t=s->order[i];s->order[i]=s->order[j];s->order[j]=t;}
- for(int i=0;i<n;i++)s->orientation[i]=(int)below(r,(uint32_t)in->counts[i]);
- for(int i=0;i<n;i++)for(int a=0;a<3;a++)s->anchor[3*i+a]=(int)below(r,(uint32_t)in->cap[a]+1);
-}
-static int position(const State *s,int n,int value){for(int i=0;i<n;i++)if(s->order[i]==value)return i;die("Invalid order");return 0;}
-static int propose(State *trial,const State *s,const Instance *in,RNG *r){
- *trial=*s;int n=in->n,move=(int)below(r,6),index=(int)below(r,(uint32_t)n);
- if(move==0){(void)below(r,1);trial->assignment[index]=1-trial->assignment[index];}
- else if(move==1){int a=(int)below(r,3);trial->anchor[3*index+a]=(int)below(r,(uint32_t)in->cap[a]+1);}
- else if(move==2){int a=(int)below(r,3),v=trial->anchor[3*index+a]+(int)below(r,7)-3;trial->anchor[3*index+a]=v<0?0:(v>in->cap[a]?in->cap[a]:v);}
- else if(move==3){int count=in->counts[index];if(count>1){int v=(int)below(r,(uint32_t)count-1);trial->orientation[index]=v>=s->orientation[index]?v+1:v;}else trial->orientation[index]=0;}
- else if(move==4&&n>1){
-  int a=(int)below(r,(uint32_t)n),b;
-  if(n<=21){int j=(int)below(r,(uint32_t)n-1);b=j==a?n-1:j;}
-  else{do{b=(int)below(r,(uint32_t)n);}while(b==a);}
-  int ia=position(s,n,a),ib=position(s,n,b);trial->order[ia]=b;trial->order[ib]=a;
- }else if(n>1){int old=position(s,n,index),dest=(int)below(r,(uint32_t)n);
-  if(old<dest)for(int j=old;j<dest;j++)trial->order[j]=trial->order[j+1];
-  else {for(int j=old;j>dest;j--)trial->order[j]=trial->order[j-1];}
-  trial->order[dest]=index;
- }
- return move;
-}
-static int64_t evaluate(const State *s,const Instance *in,Box *packed,int *count){
- int order[MAX_N],dims[3*MAX_N],k=0;double weights[MAX_N]={0};
- for(int i=0;i<in->n;i++){memcpy(dims+3*i,in->options[i][s->orientation[i]],3*sizeof(int));if(s->assignment[s->order[i]])order[k++]=s->order[i];}
- *count=nd_anchor_pack(k,order,dims,weights,-1,in->cap,s->anchor,packed);int64_t score=0;
- for(int i=0;i<*count;i++)score+=in->profits[packed[i].item];
- return score;
+ configure_geometry(in);
 }
 static void audit(const Instance *in,const Box *boxes,int count,int64_t score){
  int seen[MAX_N]={0};int64_t sum=0;
  for(int i=0;i<count;i++){const Box *b=boxes+i;int item=b->item;if(item<0||item>=in->n||seen[item]++)die("Invalid packing item");
-  int d[3]={b->dx,b->dy,b->dz},valid=0;for(int q=0;q<in->counts[item];q++)if(!memcmp(d,in->options[item][q],sizeof(d)))valid=1;
+  int d[3]={b->dx,b->dy,b->dz},valid=0;for(int q=0;q<in->items[item].count;q++)if(!memcmp(d,in->items[item].options[q],sizeof(d)))valid=1;
   if(!valid||b->x<0||b->y<0||b->z<0||b->x+b->dx>in->cap[0]||b->y+b->dy>in->cap[1]||b->z+b->dz>in->cap[2])die("Invalid placement");
   for(int j=0;j<i;j++)if(overlaps(b,boxes+j))die("Packing overlap");
-  sum+=in->profits[item];
+  sum+=in->items[item].profit;
  }if(sum!=score)die("Packing score mismatch");
 }
 static FILE *open_output(const char *folder,const char *name){char path[4096];if(snprintf(path,sizeof(path),"%s/%s",folder,name)>=(int)sizeof(path))die("Output path too long");FILE *f=fopen(path,"w");if(!f)die("Cannot open output file");return f;}
@@ -168,10 +123,14 @@ int main(int argc,char **argv){
   stages=reheating_plan(plan,seconds,in.total);
  }
  if(stages&&plan[stages-1].start>=seconds)die("Reheat plan extends beyond budget");
- State current,trial,best_state;initial_state(&current,&in,&rng);best_state=current;
+ State current,trial,best_state;
  AnchorCache cache;
+ if(!anchor_allocate(&cache,&in,&current,&trial,&best_state))die("Cannot allocate AnchorSA workspace");
+ initial_state(&current,&in,&rng);
+ state_copy(trial,current,in.n);
+ state_copy(best_state,current,in.n);
  anchor_reset(&cache,&in,&current);
- Box trial_boxes[MAX_N],best_boxes[MAX_N];int trial_count,best_count;
+ Box *best_boxes=cache.best_boxes;int best_count;
  int64_t score=anchor_current(&cache)->profit,best=score;
  best_count=anchor_current(&cache)->count;
  memcpy(best_boxes,anchor_current(&cache)->boxes,(size_t)best_count*sizeof(Box));audit(&in,best_boxes,best_count,best);
@@ -220,16 +179,28 @@ int main(int argc,char **argv){
   if(exchange.pid){
    int timedout=0,finished=exchange_poll(&exchange,0,now,&timedout);
    if(!finished){struct timespec pause={0,1000000};nanosleep(&pause,NULL);continue;}
+   Box *trial_boxes=cache.layouts[1-cache.active].boxes;
+   int trial_count=0;
    int64_t repaired=0;int imported=finished==1&&import_state(&in,exchange.response,&trial,trial_boxes,&trial_count,&repaired);
    double completed=clock_seconds(CLOCK_MONOTONIC);elapsed=completed-start;
    int commit=imported&&repaired>best&&completed<=exchange.deadline&&elapsed<=seconds;
-   if(commit){current=trial;best_state=trial;score=best=repaired;best_count=trial_count;anchor_reset(&cache,&in,&current);memcpy(best_boxes,trial_boxes,(size_t)trial_count*sizeof(Box));exchange.successes++;exchange.last_best=elapsed;exchange.cursor=0;archive_improvements++;event(history,"repair_improvement",elapsed,steps,score,best,temperature);fflush(history);}
+   if(commit){
+    state_copy(current,trial,in.n);
+    state_copy(best_state,trial,in.n);
+    score=best=repaired;
+    best_count=trial_count;
+    memcpy(best_boxes,trial_boxes,(size_t)trial_count*sizeof(Box));
+    anchor_reset(&cache,&in,&current);
+    exchange.successes++;exchange.last_best=elapsed;exchange.cursor=0;archive_improvements++;
+    event(history,"repair_improvement",elapsed,steps,score,best,temperature);fflush(history);
+   }else state_copy(trial,current,in.n); /* discard even partially read imports */
    double wall=completed-exchange.began;exchange.spent+=wall;exchange.next=elapsed+60.;
    fprintf(exchange.log,"{\"attempt\":%d,\"start_seconds\":%.9f,\"end_seconds\":%.9f,\"wall_seconds\":%.9f,\"timeout\":%s,\"child_ok\":%s,\"imported\":%s,\"committed\":%s,\"proposal_profit\":%"PRId64",\"best\":%"PRId64"}\n",exchange.calls-1,exchange.began-start,elapsed,wall,timedout?"true":"false",finished==1?"true":"false",imported?"true":"false",commit?"true":"false",repaired,best);fflush(exchange.log);
    continue;
   }
   if(repair_worker&&elapsed>=exchange.next&&elapsed-exchange.last_best>=30.&&exchange.spent<(retry_unknown?.30:.15)*seconds-.1&&seconds-elapsed>.1){exchange_start(&exchange,&in,best_boxes,best_count,best,seed,now,start+seconds,seconds);continue;}
-  int move=propose(&trial,&current,&in,&rng),changed=memcmp(&trial,&current,sizeof(State))!=0;
+  Change change=propose(&trial,&in,&rng);
+  int move=change.move,changed=change.length!=0;
   int64_t proposed=score;
   if(changed){
    proposed=anchor_trial(&cache,&in,&current,&trial)->profit;
@@ -243,17 +214,18 @@ int main(int argc,char **argv){
   if(accept){
    accepted++;
    if(changed){
-    current=trial;score=proposed;anchor_commit(&cache);accepted_changed++;
+    sync_change(current,trial,change);score=proposed;anchor_commit(&cache);accepted_changed++;
    }
   }
   if(proposed>best){
    exchange.last_best=elapsed;exchange.cursor=0;
-   best=proposed;best_state=trial;best_count=anchor_current(&cache)->count;
+   best=proposed;state_copy(best_state,trial,in.n);best_count=anchor_current(&cache)->count;
    memcpy(best_boxes,anchor_current(&cache)->boxes,(size_t)best_count*sizeof(Box));
    archive_improvements++;event(history,"improvement",elapsed,steps,score,best,temperature);fflush(history);
   }
   if(limit)temperature*=rate;
   if(trace)fprintf(trace,"{\"step\":%"PRIu64",\"proposal_hash\":\"%016"PRIx64"\",\"proposal_score\":%"PRId64",\"accepted\":%d,\"current\":%"PRId64",\"best\":%"PRId64",\"state_hash\":\"%016"PRIx64"\",\"best_state_hash\":\"%016"PRIx64"\",\"rng_hash\":\"%016"PRIx64"\",\"temperature\":%.17g}\n",steps,state_hash(&trial,in.n),proposed,accept,score,best,state_hash(&current,in.n),state_hash(&best_state,in.n),rng_hash(&rng),temperature);
+  if(!accept)sync_change(trial,current,change);
   if(elapsed>=next_report){event(history,"checkpoint",elapsed,steps,score,best,temperature);fflush(history);next_report=elapsed+5.;}
  }
  if(exchange.pid){int timedout=0;exchange_poll(&exchange,1,clock_seconds(CLOCK_MONOTONIC),&timedout);double ended=clock_seconds(CLOCK_MONOTONIC);double wall=ended-exchange.began;exchange.spent+=wall;fprintf(exchange.log,"{\"attempt\":%d,\"start_seconds\":%.9f,\"end_seconds\":%.9f,\"wall_seconds\":%.9f,\"timeout\":true,\"committed\":false,\"best\":%"PRId64"}\n",exchange.calls-1,exchange.began-start,ended-start,wall,best);}
@@ -262,7 +234,8 @@ int main(int argc,char **argv){
  if(reheat_log)fclose(reheat_log);
  fclose(history);fclose(cooling);fclose(sample_log);if(trace)fclose(trace);audit(&in,anchor_current(&cache)->boxes,anchor_current(&cache)->count,score);audit(&in,best_boxes,best_count,best);
  FILE *result=open_output(output,"result.json");
- fprintf(result,"{\"repair_retries\":%s,\"repair_allowance_fraction\":%.2f,\"exchange_repack\":%s,\"repair_calls\":%d,\"repair_successes\":%d,\"repair_timeouts\":%d,\"repair_wall_seconds\":%.9f,\"repair_cpu_seconds\":%.9f,",retry_unknown?"true":"false",retry_unknown?.30:.15,repair_worker?"true":"false",exchange.calls,exchange.successes,exchange.timeouts,exchange.spent,children_cpu()-child_cpu_start);
+ fprintf(result,"{\"dimensions\":%d,\"projection\":\"%s\",",in.planar?2:3,projection_name(cache.project));
+ fprintf(result,"\"repair_retries\":%s,\"repair_allowance_fraction\":%.2f,\"exchange_repack\":%s,\"repair_calls\":%d,\"repair_successes\":%d,\"repair_timeouts\":%d,\"repair_wall_seconds\":%.9f,\"repair_cpu_seconds\":%.9f,",retry_unknown?"true":"false",retry_unknown?.30:.15,repair_worker?"true":"false",exchange.calls,exchange.successes,exchange.timeouts,exchange.spent,children_cpu()-child_cpu_start);
  fprintf(result,"\"cooling_time_scale\":%.17g,\"cooling_sample_interval_seconds\":%.17g,",cooling_time_scale,sample_interval);
  fprintf(result,"\"annealing_policy\":\"%s\",\"stages_entered\":%d,\"stage_plan\":[",relaxation?"relaxation_total":fixed_plan?"fixed_plan":stages?"staged_reheating":"monotone",stages?stage+1:0);
  for(int i=0;i<stages;i++)fprintf(result,"%s{\"start\":%.17g,\"interval\":%.17g,\"target\":%.17g}",i?",":"",plan[i].start,plan[i].interval,plan[i].target);
@@ -270,8 +243,11 @@ int main(int argc,char **argv){
  fprintf(result,"\"status\":\"complete\",\"solver\":\"anchor_native_c\",\"seed\":%"PRIu64",\"rotations\":%s,\"budget_seconds\":%.17g,\"elapsed_seconds\":%.9f,\"cpu_seconds\":%.9f,\"setup_seconds\":%.9f,\"started_unix\":%.9f,\"steps\":%"PRIu64",\"revenue\":%"PRId64",\"current_revenue\":%"PRId64",\"accepted\":%"PRIu64",\"unchanged\":%"PRIu64",\"accepted_changed\":%"PRIu64",\"recipient_improvements\":%"PRIu64",\"archive_improvements\":%"PRIu64",\"decode_calls\":%"PRIu64",\"late_trials_discarded\":%"PRIu64",\"cooling_samples\":%"PRIu64",\"cooling_windows\":%"PRIu64",\"temperature_changes\":%"PRIu64",\"final_temperature\":%.17g,\"move_counts\":[",seed,rotations?"true":"false",seconds,elapsed,cpu,setup_seconds,unix_start,steps,best,score,accepted,unchanged,accepted_changed,recipient_improvements,archive_improvements,decode_calls,late_trials,samples,windows,changes,temperature);
  for(int m=0;m<6;m++)fprintf(result,"%s%"PRIu64,m?",":"",moves[m]);
  fprintf(result,"],\"packing\":[");
- for(int i=0;i<best_count;i++){Box *b=best_boxes+i;fprintf(result,"%s{\"customer\":%d,\"position\":[%d,%d,%d],\"dims\":[%d,%d,%d]}",i?",":"",in.ids[b->item],b->x,b->y,b->z,b->dx,b->dy,b->dz);}
+ for(int i=0;i<best_count;i++){Box *b=best_boxes+i;fprintf(result,"%s{\"customer\":%d,\"position\":[%d,%d,%d],\"dims\":[%d,%d,%d]}",i?",":"",in.items[b->item].id,b->x,b->y,b->z,b->dx,b->dy,b->dz);}
  fprintf(result,"],\"current_state\":");write_state(result,&current,in.n);fprintf(result,",\"best_state\":");write_state(result,&best_state,in.n);
  fprintf(result,",\"rng_hash\":\"%016"PRIx64"\",\"packing_audit\":true}\n",rng_hash(&rng));if(fclose(result))die("Result write failed");
- printf("seed=%"PRIu64" profit=%"PRId64" steps=%"PRIu64" seconds=%.3f\n",seed,best,steps,elapsed);return 0;
+ printf("seed=%"PRIu64" profit=%"PRId64" steps=%"PRIu64" seconds=%.3f\n",seed,best,steps,elapsed);
+ anchor_release(&cache);
+ free(in.items);
+ return 0;
 }

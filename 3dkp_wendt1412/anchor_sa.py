@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 
 from metaheuristics import (Candidate, Decoder, Placement, Solution, _initial_candidate,
                             _orientations, validate_solution)
+from instance_io import is_planar
 from native_decoder import BACKEND
 
 
@@ -29,9 +30,19 @@ class AnchorDecoder:
         self.instance = instance
         self.base = Decoder(instance)
         self.customers = tuple(sorted(instance["items"]))
+        self.axes = 2 if is_planar(instance) else 3
+        self.choices = []
+        for customer in self.customers:
+            options = _orientations(instance["items"][customer], instance.get("allow_rotations", True))
+            self.choices.append(tuple(d for d in options if self.axes == 3 or d[2] == 1))
         self.m = instance["m"]
         self.cache_size = cache_size
         self.cache: dict[AnchorState, Solution] = {}
+
+    def random_anchor(self, vehicle, rng):
+        cap = self.instance["vehicles"][vehicle]
+        return (rng.randint(0, cap[0]), rng.randint(0, cap[1]),
+                rng.randint(0, cap[2]) if self.axes == 3 else 0)
 
     def decode(self, state: AnchorState) -> Solution:
         cached = self.cache.get(state)
@@ -46,7 +57,7 @@ class AnchorDecoder:
             indices = [i for i in state.order if state.assignment[i] == vehicle]
             dims = {}
             for index in indices:
-                choices = _orientations(self.instance["items"][self.customers[index]], self.instance.get('allow_rotations', True))
+                choices = self.choices[index]
                 dims[index] = choices[state.orientations[index] % len(choices)]
             raw = BACKEND.anchor_pack(
                 indices, dims, {i: state.anchors[vehicle - 1][i] for i in indices},
@@ -77,10 +88,8 @@ def _random_state(decoder: AnchorDecoder, rng: random.Random) -> AnchorState:
     n = len(decoder.customers)
     assignment = tuple(rng.randint(1, decoder.m) for _ in range(n))
     order = list(range(n)); rng.shuffle(order)
-    orientations = tuple(rng.randrange(len(_orientations(
-        decoder.instance["items"][customer], decoder.instance.get('allow_rotations', True)))) for customer in decoder.customers)
-    anchors = tuple(tuple(tuple(rng.randint(0, decoder.instance["vehicles"][v][axis])
-                                      for axis in range(3)) for _ in range(n))
+    orientations = tuple(rng.randrange(len(options)) for options in decoder.choices)
+    anchors = tuple(tuple(decoder.random_anchor(v, rng) for _ in range(n))
                     for v in range(1, decoder.m + 1))
     return AnchorState(assignment, tuple(order), orientations, anchors)
 
@@ -94,8 +103,7 @@ def _constructive_state(decoder: AnchorDecoder, rng: random.Random) -> AnchorSta
     solution = decoder.base.decode(Candidate(seed.assignment, seed.order))
     n = len(decoder.customers)
     order, orientations = [], [0] * n
-    anchors = [[tuple(rng.randint(0, decoder.instance["vehicles"][v][axis])
-                              for axis in range(3)) for _ in range(n)]
+    anchors = [[decoder.random_anchor(v, rng) for _ in range(n)]
                for v in range(1, decoder.m + 1)]
     seen = set()
     for vehicle in range(1, decoder.m + 1):
@@ -104,8 +112,7 @@ def _constructive_state(decoder: AnchorDecoder, rng: random.Random) -> AnchorSta
             if index not in seen:
                 order.append(index); seen.add(index)
             anchors[vehicle - 1][index] = placement.position
-            orientations[index] = _orientations(
-                decoder.instance["items"][placement.customer], decoder.instance.get('allow_rotations', True)).index(placement.dims)
+            orientations[index] = decoder.choices[index].index(placement.dims)
     order.extend(i for i in range(n) if i not in seen)
     return AnchorState(seed.assignment, tuple(order), tuple(orientations),
                        tuple(tuple(values) for values in anchors))
@@ -127,17 +134,17 @@ def _neighbor(state: AnchorState, decoder: AnchorDecoder,
         assignment[index] = rng.choice(choices)
     elif move == 1:
         vehicle = max(1, assignment[index]) - 1
-        axis = rng.randrange(3)
+        axis = rng.randrange(decoder.axes)
         anchors[vehicle][index][axis] = rng.randint(
             0, decoder.instance["vehicles"][vehicle + 1][axis])
     elif move == 2:
         vehicle = max(1, assignment[index]) - 1
-        axis = rng.randrange(3)
+        axis = rng.randrange(decoder.axes)
         limit = decoder.instance["vehicles"][vehicle + 1][axis]
         anchors[vehicle][index][axis] = min(limit, max(
             0, anchors[vehicle][index][axis] + rng.randint(-3, 3)))
     elif move == 3:
-        count = len(_orientations(decoder.instance["items"][decoder.customers[index]], decoder.instance.get('allow_rotations', True)))
+        count = len(decoder.choices[index])
         orientations[index] = rng.choice([o for o in range(count)
                                           if o != orientations[index]]) if count > 1 else 0
     elif move == 4 and n > 1:
@@ -204,7 +211,7 @@ def anchor_repair_simulated_annealing(
         raise ValueError("individual temperature control cannot be combined with scalar controls")
     # Auto-dispatch only the supported benchmark subset; all other GUI/API
     # configurations retain the general cooperative/routing implementation.
-    from native_anchor import supported, backend, run
+    from native_anchor import MAX_BOXES, supported, backend, run
     options = dict(locals())
     if schedule is not None:
         if schedule not in ("reheating", "relaxation"):
@@ -215,7 +222,7 @@ def anchor_repair_simulated_annealing(
             raise ValueError("Timed AnchorSA schedules control temperature and cooling automatically")
         if not supported(instance, options):
             raise ValueError("Timed AnchorSA requires native single-chain mode, one truck, "
-                             "zero travel cost, 1–200 boxes, integer profits, no weight capacity "
+                             f"zero travel cost, 1–{MAX_BOXES} boxes, integer profits, no weight capacity "
                              "and an unsigned 64-bit seed. For other settings choose Manual / cooperative.")
         return run(instance, options, backend())
     if supported(instance, options):

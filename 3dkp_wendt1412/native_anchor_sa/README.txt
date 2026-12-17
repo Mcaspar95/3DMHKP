@@ -1,4 +1,4 @@
-Accelerated AnchorSA with adaptive reheating (2026-12-14)
+Accelerated AnchorSA with adaptive reheating (2026-12-17)
 
 Build the portable version with make or tune for the current host with
 make anchor_native. The latter uses -march=native on x86-64. From this folder
@@ -41,23 +41,65 @@ In the GUI select Anchor-Repair SA. Adaptive reheating and Relaxation share
 the C decoder and schedule definitions with this executable. Select Manual /
 cooperative for iteration limits, a temperature slider or population search.
 
-On a changed proposal the decoder can reuse a previous placement or failure
-when its anchor, orientation and preceding set of placed boxes agree, with
-identical geometry for those boxes. Each trial has separate storage. An
-acceptance swaps caches and an imported exchange rebuilds the active cache.
+The standalone executable and GUI engine support 1 to 1,024 rectangles or
+boxes in one container, with nonnegative integer profits, no weights and no
+routing. The limit includes rejected items. Choose one format per file.
+
+  2D header    N width height
+  2D item      customer_id width height profit
+
+  3D header    N length width height
+  3D item      customer_id length width height profit
+
+Supply N item rows. The last axis of a triple is the depth for 2D detection.
+If the container and every item have depth 1, the solver automatically uses
+the same 2D search as for pairs. An item with a different depth keeps the 3D
+search available even in a thin container. No separate executable is needed.
+
+  ./anchor_native --input inputs/rectangles-12.txt --output NEW_DIRECTORY \
+    --seconds 10 --seed 1
+
+In 2D, anchor moves affect x and y only. Rotations swap width and height.
+Use --no-rotations to keep the input orientation. The result.json dimensions
+field is 2 or 3. Position and size arrays keep their existing three entries,
+with z = 0 and depth 1 for rectangles. Use the accompanying audit.py,
+anchor_input.py and repair_worker.py together to preserve orientation indices.
+The GUI example is ../instances/rectangles-12.json.
+
+The two engines share the proposal code, decoder and temperature schedules.
+Each search allocates storage according to the actual instance size. Trial
+and accepted states agree between proposals. Only the changed field or range
+of order entries is copied to accept or undo a move. An accepted move swaps
+layout caches and a successful exchange import rebuilds the active cache.
+
+The decoder can reuse a previous placement or failure when the anchor,
+orientation and preceding set of placed boxes agree, with identical geometry.
+For each attempted box the cache stores the number of preceding placements
+and its own placement index (or -1 on failure). If k distinct placed items
+keep their geometry and all their old indices are below k, they form exactly
+the old prefix of length k. Comparing this count with the cached count
+replaces the fixed 128-bit item sets. Storage is linear in N.
 The full decoder still validates imports. Compile with -DANCHOR_VERIFY for a
 full reference decode and ordered geometry check of every changed proposal.
 
-For 1 to 64 items with container and item dimensions up to 32767, the ARM64
-build uses NEON and AVX-512BW builds use overlap masks. Larger inputs, other
-CPUs and builds with -DANCHOR_SCALAR use full-width incremental decoding.
-The single-container solver supports up to 200 items. No weights or routing.
+For container and item dimensions up to 32767, ARM64 uses NEON. GCC and
+Clang x86-64 builds choose AVX-512BW or AVX2 at runtime. In 3D the x86
+kernels process a 32-box mask at a time, using two 16-lane vectors for AVX2.
+In 2D each slide tests only the transverse interval and reduces the nearest
+bounds in vectors of 8 lanes on NEON, 16 on AVX2 and 32 on AVX-512BW.
+Padded upper endpoints are zeroed for each decode. Larger coordinates,
+other CPUs and -DANCHOR_SCALAR use full-width incremental decoding.
+The result.json projection field reports neon, avx512bw, avx2 or scalar.
+Use -DANCHOR_AVX2_ONLY on a portable x86-64 build to disable AVX-512.
+See BENCHMARK_2D.md for rectangle measurements, BENCHMARK.md for 3D.
 A faster search will make more proposals within a fixed wall-clock budget.
 Only fixed-temperature or iteration-indexed comparisons with identical proposal
 counts should be expected to reproduce the same state and RNG history.
 
 Testing
   python3 tests/edges.py
+  python3 tests/edges.py --avx2  # also exercise AVX2 on AVX-512 hosts
+  python3 tests/edges.py --expect scalar
   python3 tests/check.py   # requires OR-Tools and a built anchor_sa
   python3 tests/temperature.py    # requires a built anchor_sa
 

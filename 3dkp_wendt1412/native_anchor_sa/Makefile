@@ -1,6 +1,6 @@
 CC ?= cc
 CFLAGS ?= -O3 -std=c99 -Wall -Wextra -Werror -ffp-contract=off
-SOURCES = src/anchor_sa.c src/repair_core.h src/exchange.h src/incremental.h src/projections.h src/schedule.h
+SOURCES = src/anchor_sa.c src/state.h src/repair_core.h src/exchange.h src/incremental.h src/projections.h src/planar.h src/schedule.h
 anchor_sa: $(SOURCES)
 	$(CC) $(CFLAGS) src/anchor_sa.c -lm -o $@
 # Host-tuned binary. Keep it separate from the portable build.

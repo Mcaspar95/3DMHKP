@@ -5,20 +5,67 @@
 #include <limits.h>
 #include "projections.h"
 
-#define ANCHOR_MASK_WORDS ((MAX_N + 63) / 64)
+typedef struct {
+    int before; /* number of placed predecessors */
+    int index;  /* -1 for a failed placement */
+} AnchorEntry;
 
 typedef struct {
-    uint64_t before[MAX_N][ANCHOR_MASK_WORDS]; /* preceding placed item IDs */
-    int index[MAX_N];           /* -1 means the assigned item failed to fit */
-    Box boxes[MAX_N];
+    AnchorEntry *entry;
+    Box *boxes;
     int count;
     int64_t profit;
 } AnchorLayout;
 
 typedef struct {
     AnchorLayout layouts[2];
-    int active, compact;
+    int active;
+    Projection project;
+    AnchorPlanes planes;
+    int *states;
+    Box *best_boxes;
 } AnchorCache;
+
+static void anchor_release(AnchorCache *cache) {
+    free(cache->states);
+    free(cache->layouts[0].boxes);
+    free(cache->layouts[0].entry);
+    free(cache->planes.lo[0]);
+}
+
+/* The two layouts, archived packing, proposal scratch and states are sized
+   once per run. Nothing is allocated or freed in the ordinary SA loop. */
+static int anchor_allocate(AnchorCache *cache,const Instance *in,
+                           State *current,State *trial,State *best) {
+    int n=in->n;
+    *cache=(AnchorCache){0};
+    cache->project=select_projection(in);
+    cache->states=calloc(18*n,sizeof(int));
+    cache->layouts[0].boxes=calloc(3*n,sizeof(Box));
+    cache->layouts[0].entry=calloc(2*n,sizeof(AnchorEntry));
+    int stride=(n+31)&~31;
+    int axes=in->planar ? 2 : 3;
+    if (cache->project) cache->planes.lo[0]=calloc(2*axes*stride,sizeof(uint16_t));
+    if (!cache->states || !cache->layouts[0].boxes || !cache->layouts[0].entry ||
+        (cache->project && !cache->planes.lo[0])) {
+        anchor_release(cache);
+        return 0;
+    }
+    cache->layouts[1].boxes=cache->layouts[0].boxes+n;
+    cache->layouts[1].entry=cache->layouts[0].entry+n;
+    cache->best_boxes=cache->layouts[0].boxes+2*n;
+    if (cache->project) {
+        cache->planes.stride=stride;
+        for (int a=0;a<axes;a++) {
+            cache->planes.lo[a]=cache->planes.lo[0]+a*stride;
+            cache->planes.hi[a]=cache->planes.lo[0]+(a+axes)*stride;
+        }
+    }
+    *current=state_view(cache->states,n);
+    *trial=state_view(cache->states+6*n,n);
+    *best=state_view(cache->states+12*n,n);
+    return 1;
+}
 
 static inline AnchorLayout *anchor_current(AnchorCache *cache) {
     return &cache->layouts[cache->active];
@@ -55,58 +102,61 @@ static inline int anchor_slide(const Box *boxes,int n,int p[3],const int *d) {
 #undef ANCHOR_SCAN
 
 static void anchor_decode(const Instance *in,const State *s,AnchorLayout *out,
-                          const State *prev,const AnchorLayout *base,int compact) {
-#ifdef ANCHOR_VECTORS
-    AnchorPlanes planes={0};
-#else
-    (void)compact;
-#endif
-    uint64_t mask[ANCHOR_MASK_WORDS]={0};
+                          const State *prev,const AnchorLayout *base,AnchorCache *cache) {
+    AnchorPlanes *planes=&cache->planes;
+    int axes=in->planar ? 2 : 3;
+    if (cache->project) memset(planes->hi[0],0,axes*planes->stride*sizeof(uint16_t));
+    int max_prior_index=-1;
     int n=0, unchanged=base!=NULL;
     int64_t score=0;
     for (int k=0; k<in->n; ++k) {
         int i=s->order[k];
         if (!s->assignment[i]) continue;
-        memcpy(out->before[i],mask,sizeof mask);
-        out->index[i]=-1;
+        AnchorEntry *entry=out->entry+i;
+        entry->before=n;
+        entry->index=-1;
         const int known=unchanged && prev->assignment[i];
-        const int idx=known ? base->index[i] : -1;
-        /* Extrema depend on the set of preceding boxes, not their order.
-           A failed placement can be reused under the same conditions. */
-        if (known && !memcmp(mask,base->before[i],sizeof mask)
+        const int idx=known ? base->entry[i].index : -1;
+        /* While geometry agrees, n distinct prior indices below n must
+           span [0,n). This proves exact prefix-set equality regardless of
+           order, including for previously failed placements. */
+        if (known && n==base->entry[i].before && max_prior_index<n
             && s->orientation[i]==prev->orientation[i] &&
             !memcmp(s->anchor+3*i,prev->anchor+3*i,3*sizeof(int))) {
             if (idx<0) continue;
             out->boxes[n]=base->boxes[idx];
         } else {
-            const int *d=in->options[i][s->orientation[i]];
+            const int *d=in->items[i].options[s->orientation[i]];
             int p[3];
             memcpy(p,s->anchor+3*i,sizeof p);
             int fits;
-#ifdef ANCHOR_VECTORS
-            if (compact) fits=anchor_project(&planes,n,p,d);
-            else
+            if (!n) {
+                p[0]=p[1]=p[2]=0;
+                fits=1;
+            } else if (cache->project) {
+#ifdef ANCHOR_NEON
+                fits=in->planar ? project2d_neon(planes,n,p,d) : anchor_project(planes,n,p,d);
+#else
+                fits=cache->project(planes,n,p,d);
 #endif
-                fits=anchor_slide(out->boxes,n,p,d);
+            } else fits=in->planar ? anchor_slide2d(out->boxes,n,p,d) : anchor_slide(out->boxes,n,p,d);
             if (!fits ||
                 p[0]+d[0]>in->cap[0] || p[1]+d[1]>in->cap[1] ||
-                p[2]+d[2]>in->cap[2]) continue;
+                (!in->planar && p[2]+d[2]>in->cap[2])) continue;
             out->boxes[n]=(Box){i,p[0],p[1],p[2],d[0],d[1],d[2]};
             /* Once geometry differs, matching IDs alone cannot prove reuse. */
             if (idx<0 || memcmp(out->boxes+n,base->boxes+idx,sizeof(Box)))
                 unchanged=0;
         }
-#ifdef ANCHOR_VECTORS
-        if (compact) anchor_insert(&planes,n,out->boxes+n);
-#endif
-        mask[i>>6] |= UINT64_C(1)<<(i&63);
-        out->index[i]=n++;
-        score+=in->profits[i];
+        if (cache->project) anchor_insert(planes,n,out->boxes+n);
+        if (idx>max_prior_index) max_prior_index=idx;
+        entry->index=n++;
+        score+=in->items[i].profit;
     }
     out->count=n;
     out->profit=score;
 #ifdef ANCHOR_VERIFY
-    Box full[MAX_N]; int count;
+    Box full[in->n]; int count;
     int64_t ref=evaluate(s,in,full,&count);
     if (ref!=score || count!=n || memcmp(full,out->boxes,n*sizeof(Box))) abort();
 #endif
@@ -114,23 +164,13 @@ static void anchor_decode(const Instance *in,const State *s,AnchorLayout *out,
 
 static inline void anchor_reset(AnchorCache *cache,const Instance *in,const State *s) {
     cache->active=0;
-    cache->compact=0;
-#ifdef ANCHOR_VECTORS
-    /* Every coordinate and anchor+edge must fit in uint16_t. */
-    cache->compact=in->n<=64;
-    for (int a=0;a<3;a++) {
-        if (in->cap[a]>INT16_MAX) cache->compact=0;
-        for (int i=0;i<in->n;i++)
-            if (in->options[i][0][a]>INT16_MAX) cache->compact=0;
-    }
-#endif
-    anchor_decode(in,s,anchor_current(cache),NULL,NULL,cache->compact);
+    anchor_decode(in,s,anchor_current(cache),NULL,NULL,cache);
 }
 
 static inline AnchorLayout *anchor_trial(AnchorCache *cache,const Instance *in,
                                          const State *current,const State *next) {
     AnchorLayout *trial=&cache->layouts[1-cache->active];
-    anchor_decode(in,next,trial,current,anchor_current(cache),cache->compact);
+    anchor_decode(in,next,trial,current,anchor_current(cache),cache);
     return trial;
 }
 

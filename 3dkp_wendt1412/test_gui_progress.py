@@ -85,6 +85,21 @@ class GUIProgressTests(unittest.TestCase):
         g._display_population_frame = lambda: SolverGUI._display_population_frame(g)
         g._poll_events = lambda: SolverGUI._poll_events(g)
 
+    def test_large_anchor_plot_batches_every_face(self):
+        from metaheuristics import Placement, Solution
+        ids = list(range(1, 130))
+        self.gui.instance = instance({i: (1, 1, 1) for i in ids}, {i: 1 for i in ids},
+                                     container=(129, 1, 2))
+        boxes = [Placement(i, (i-1, 0, 0), (1, 1, 1)) for i in ids]
+        result = Solution(129, 129, 0, {1: [0, *ids, 0]}, {1: boxes}, ids,
+                          (1,)*129, tuple(range(129)), absolute_backend='historical-anchor')
+        self.gui._draw_solution(result, 'Anchor')
+        route, packing = self.gui.figure.axes
+        self.assertEqual(len(route.texts), 0)
+        self.assertEqual(len(packing.texts), 0)
+        self.assertEqual(len(packing.collections), 1)
+        self.assertEqual(len(packing.collections[0].get_facecolors()), 6*len(ids))
+
     def test_persistent_progress_render_acknowledgement_and_completion(self):
         session = PersistentSearch(self.data)
         self.assertTrue(session.best.is_feasible)

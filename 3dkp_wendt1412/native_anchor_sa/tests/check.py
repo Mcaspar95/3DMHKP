@@ -26,6 +26,15 @@ for scenario,statuses,retry,deadline,expected in [
  best,trials=w.exchange_trials({},[],choices,0,3,deadline,retry)
  assert seen==expected,(scenario,seen,expected);checks.append(scenario)
 w.time.monotonic=real_clock;w.solve_fixed=real_solve
+# The repair model must use the same planar orientation indices as the C importer.
+rect=out/'rectangle.txt'
+rect.write_text('1 8 5\n17 5 8 42\n')
+data,ids=w.read_input(rect)
+deadline=w.time.monotonic()+5
+repaired=w.solve_fixed(data,[],ids,0,deadline,1)
+assert repaired['profit']==42
+assert w.encode(data,ids,repaired['packing'],deadline)==[1,0,1,0,0,0]
+checks.append('planar_rotation_roundtrip')
 # Complete disabled-mode RNG/state trajectories must still match the old engine.
 run(['cc','-O3','-std=c99','-Wall','-Wextra','-Werror','-ffp-contract=off',R/'previous/src/anchor_sa.c','-lm','-o',out/'previous'])
 for seed in (1,2,3):

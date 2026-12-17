@@ -1,19 +1,18 @@
 """Independent input/packing/state and live-controller audits for the C port."""
 import json,sys
-from itertools import permutations
+if __package__:
+ from .anchor_input import orientations, read_records
+else:
+ from anchor_input import orientations, read_records
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'reference'))
 from adaptive_anchor_temperature import PopulationPlateauCooling
 
 def load_input(path):
- words=list(map(int,Path(path).read_text().split()));n,*cap=words[:4]
- assert len(words)==4+5*n
- items={}
- for i in range(n):
-  customer,x,y,z,profit=words[4+5*i:9+5*i];items[customer]=dict(dims=[x,y,z],profit=profit)
- assert len(items)==n
- return dict(n=n,cap=cap,items=items)
+ cap,records,planar=read_records(path)
+ items={i:dict(dims=[x,y,z],profit=profit) for i,x,y,z,profit in records}
+ return dict(n=len(items),cap=cap,items=items,planar=planar)
 
 def audit_packing(data,boxes,profit):
  seen=set();total=0
@@ -31,7 +30,7 @@ def decode_state(data,state):
  ids=list(data['items']);boxes=[];profit=0
  for i in state['order']:
   assert state['assignment'][i] in (0,1)
-  choices=list(dict.fromkeys(permutations(data['items'][ids[i]]['dims'])))
+  choices=orientations(data['items'][ids[i]]['dims'],data.get('planar',False))
   assert 0<=state['orientations'][i]<len(choices)
   if not state['assignment'][i]:continue
   d=choices[state['orientations'][i]];p=list(state['anchors'][i]);axis=0;feasible=True
@@ -52,13 +51,20 @@ def decode_state(data,state):
 
 def audit_run(folder,input_path,seconds):
  folder=Path(folder);data=load_input(input_path);r=json.loads((folder/'result.json').read_text())
- assert r['status']=='complete' and r['budget_seconds']==seconds and r['rotations']
+ assert r['status']=='complete' and r['budget_seconds']==seconds
+ # Older results used unrestricted 3D orientation indices even for flat inputs.
+ if 'dimensions' in r:
+  assert r['dimensions']==(2 if data['planar'] else 3)
+ else:
+  data['planar']=False
  assert r['steps']==sum(r['move_counts']) and r['accepted']<=r['steps']
  assert r['accepted_changed']<=r['accepted'] and r['unchanged']<=r['steps']
  audit_packing(data,r['packing'],r['revenue'])
  for key in ('current_state','best_state'):
   s=r[key];n=data['n'];assert sorted(s['order'])==list(range(n));assert len(s['assignment'])==len(s['orientations'])==len(s['anchors'])==n
   assert all(a in (0,1) for a in s['assignment'])
+  if not r['rotations']:assert not any(s['orientations'])
+  if data['planar']:assert all(p[2]==0 for p in s['anchors'])
   for p in s['anchors']:assert all(0<=p[a]<=data['cap'][a] for a in range(3))
  decoded,profit=decode_state(data,r['best_state']);assert decoded==r['packing'] and profit==r['revenue']
  current,current_profit=decode_state(data,r['current_state']);assert current_profit==r['current_revenue'];audit_packing(data,current,current_profit)
