@@ -19,7 +19,7 @@ static uint64_t rng_hash(const RNG *r){uint64_t h=UINT64_C(1469598103934665603);
 static void read_instance(Instance *in,const char *path,int rotations){
  memset(in,0,sizeof(*in));FILE *f=fopen(path,"r");if(!f)die("Cannot open input");
  if(fscanf(f,"%d",&in->n)!=1)die("Invalid instance header");
- if(in->n<1||in->n>MAX_N)die("Expected 1 to 1024 boxes");
+ if(in->n<1||in->n>MAX_N){fprintf(stderr,"Expected 1 to %d boxes\n",MAX_N);exit(1);}
  /* Count fields to preserve whitespace-separated legacy input. Read once,
     bounding both the number of fields and each conversion. */
  int64_t fields[3+5*MAX_N];

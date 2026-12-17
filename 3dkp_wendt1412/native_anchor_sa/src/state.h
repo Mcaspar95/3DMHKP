@@ -6,7 +6,9 @@
 #include <string.h>
 #include "repair_core.h"
 
+#ifndef MAX_N
 #define MAX_N 1024
+#endif
 typedef struct { uint32_t mt[624]; int index; } RNG;
 typedef struct { int id, count, options[6][3]; int64_t profit; } AnchorItem;
 typedef struct { int n, cap[3]; AnchorItem *items; int64_t total; int planar; } Instance;

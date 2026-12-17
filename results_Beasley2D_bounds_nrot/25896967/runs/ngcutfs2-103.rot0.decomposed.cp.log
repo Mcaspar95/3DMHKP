@@ -1,0 +1,668 @@
+
+BEGIN master solve 1
+
+Starting CP-SAT solver v9.15.6755
+Parameters: random_seed: 0 max_time_in_seconds: 3 log_search_progress: true num_search_workers: 1 log_to_stdout: false
+
+Initial optimization model '': (model_fingerprint: 0x2d456bf94909cfdb)
+#Variables: 900 (#bools: 450 in objective) (450 primary variables)
+  - 900 Booleans in [0,1]
+#kLinear0: 300 (#enforced: 300)
+#kLinear1: 450
+#kLinear2: 17'406
+#kLinearN: 3 (#terms: 1'350)
+
+Starting presolve at 0.01s
+  3.92e-03s  0.00e+00d  [DetectDominanceRelations] 
+  5.07e-02s  0.00e+00d  [PresolveToFixPoint] #num_loops=2 #num_dual_strengthening=1 
+  1.12e-04s  0.00e+00d  [ExtractEncodingFromLinear] 
+  1.40e-04s  0.00e+00d  [DetectDuplicateColumns] 
+  5.60e-04s  0.00e+00d  [DetectDuplicateConstraints] #duplicates=1 
+[Symmetry] Graph for symmetry has 2'573 nodes and 36'487 arcs.
+[Symmetry] Symmetry computation done. time: 0.000795186 dtime: 0.00221104
+[Symmetry] #generators: 1, average support size: 6
+[Symmetry] 3 orbits on 6 variables with sizes: 2,2,2
+[SAT presolve] num removable Booleans: 0 / 450
+[SAT presolve] num trivial clauses: 0
+[SAT presolve] [0s] clauses:16'958 literals:33'916 vars:450 one_side_vars:152 simple_definition:298 singleton_clauses:0
+[SAT presolve] [0.00242735s] clauses:6'906 literals:13'760 vars:450 one_side_vars:204 simple_definition:246 singleton_clauses:52
+[SAT presolve] [0.00264473s] clauses:6'906 literals:13'760 vars:450 one_side_vars:204 simple_definition:246 singleton_clauses:52
+  2.18e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] 
+  6.57e-03s  2.40e-03d  [Probe] #probed=1'659 #fixed_bools=71 #new_binary_clauses=2'058 
+  1.43e-02s  2.58e-02d  [MaxClique] Merged 6'856 constraints with 13'783 literals into 2'440 constraints with 8'122 literals
+  1.74e-03s  0.00e+00d  [DetectDominanceRelations] 
+  3.87e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  5.28e-04s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  2.75e-04s  0.00e+00d  [DetectDuplicateConstraints] 
+  2.35e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] 
+  1.45e-04s  3.41e-06d  [DetectDominatedLinearConstraints] #relevant_constraints=2 #num_inclusions=1 
+  1.29e-04s  0.00e+00d  [DetectDifferentVariables] 
+  8.14e-04s  7.24e-04d  [ProcessSetPPC] #relevant_constraints=1'105 #num_inclusions=1'743 
+  6.46e-04s  0.00e+00d  [TransformClausesToExactlyOne] #num_amos=1'102 
+  1.65e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  9.95e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  1.60e-03s  2.99e-03d  [FindBigAtMostOneAndLinearOverlap] 
+  2.22e-04s  1.47e-03d  [FindBigVerticalLinearOverlap] 
+  3.54e-04s  3.79e-06d  [FindBigHorizontalLinearOverlap] #blocks=1 #saved_nz=111 #linears=2 
+  2.24e-04s  0.00e+00d  [MergeClauses] 
+  1.54e-03s  0.00e+00d  [DetectDominanceRelations] 
+  3.29e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=2 #num_dual_strengthening=1 
+  1.25e-03s  0.00e+00d  [DetectDominanceRelations] 
+  2.57e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  2.40e-04s  0.00e+00d  [DetectDuplicateColumns] 
+  2.45e-04s  0.00e+00d  [DetectDuplicateConstraints] 
+[Symmetry] Graph for symmetry has 2'819 nodes and 7'408 arcs.
+[Symmetry] Symmetry computation done. time: 0.000428469 dtime: 0.00070168
+[Symmetry] #generators: 1, average support size: 6
+[Symmetry] 3 orbits on 6 variables with sizes: 2,2,2
+[SAT presolve] num removable Booleans: 0 / 379
+[SAT presolve] num trivial clauses: 0
+[SAT presolve] [0s] clauses:548 literals:1'096 vars:358 one_side_vars:212 simple_definition:146 singleton_clauses:0
+[SAT presolve] [6.0273e-05s] clauses:548 literals:1'096 vars:358 one_side_vars:212 simple_definition:146 singleton_clauses:0
+[SAT presolve] [8.8231e-05s] clauses:548 literals:1'096 vars:358 one_side_vars:212 simple_definition:146 singleton_clauses:0
+  3.56e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] 
+  1.05e-02s  4.11e-03d  [Probe] #probed=1'658 #new_binary_clauses=1'218 
+  2.35e-02s  6.87e-02d  [MaxClique] 
+  1.68e-03s  0.00e+00d  [DetectDominanceRelations] 
+  3.71e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  4.93e-04s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  2.69e-04s  0.00e+00d  [DetectDuplicateConstraints] 
+  2.34e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] 
+  1.35e-04s  2.74e-06d  [DetectDominatedLinearConstraints] #relevant_constraints=3 #num_inclusions=1 
+  1.25e-04s  0.00e+00d  [DetectDifferentVariables] 
+  7.31e-04s  2.15e-04d  [ProcessSetPPC] #relevant_constraints=1'105 #num_inclusions=619 
+  6.05e-04s  0.00e+00d  [TransformClausesToExactlyOne] #num_amos=1'102 
+  1.13e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  9.50e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  1.04e-03s  1.67e-03d  [FindBigAtMostOneAndLinearOverlap] 
+  1.61e-04s  8.06e-04d  [FindBigVerticalLinearOverlap] 
+  1.07e-04s  9.70e-06d  [FindBigHorizontalLinearOverlap] #linears=3 
+  1.56e-04s  0.00e+00d  [MergeClauses] 
+  1.25e-03s  0.00e+00d  [DetectDominanceRelations] 
+  2.52e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  9.87e-05s  0.00e+00d  [MergeNoOverlap] 
+  9.86e-05s  0.00e+00d  [MergeNoOverlap2D] 
+  2.51e-04s  0.00e+00d  [ExpandObjective] #entries=114 #tight_variables=1 #tight_constraints=1 
+
+Presolve summary:
+  - 450 affine relations were detected.
+  - rule 'TODO domination: unexploited dominations' was applied 5 times.
+  - rule 'affine: new relation' was applied 450 times.
+  - rule 'at_most_one: empty or all false' was applied 84 times.
+  - rule 'at_most_one: removed literals' was applied 1'338 times.
+  - rule 'at_most_one: size one' was applied 1'253 times.
+  - rule 'at_most_one: transformed into max clique' was applied 1 time.
+  - rule 'bool_or: always true' was applied 52 times.
+  - rule 'bool_or: implications' was applied 16'956 times.
+  - rule 'domination: added implications' was applied 2 times.
+  - rule 'duplicate: merged rhs of linear constraint' was applied 1 time.
+  - rule 'duplicate: removed constraint' was applied 1 time.
+  - rule 'linear matrix: common horizontal rectangle' was applied 1 time.
+  - rule 'linear2: convert ax + by != cte to clauses' was applied 16'956 times.
+  - rule 'linear: always true' was applied 750 times.
+  - rule 'linear: extracted at most one (max)' was applied 2 times.
+  - rule 'linear: fixed or dup variables' was applied 2 times.
+  - rule 'linear: reduced variable domains' was applied 2 times.
+  - rule 'linear: remapped using affine relations' was applied 302 times.
+  - rule 'presolve: 71 unused variables removed.' was applied 1 time.
+  - rule 'presolve: iteration' was applied 2 times.
+  - rule 'setppc: removed dominated constraints' was applied 1 time.
+
+Presolved optimization model '': (model_fingerprint: 0xea0662ee449758ea)
+#Variables: 380 (#bools: 379 in objective) (379 primary variables)
+  - 379 Booleans in [0,1]
+  - 1 in [0,10000]
+#kAtMostOne: 554 (#literals: 4'304)
+#kBoolAnd: 295 (#enforced: 295) (#literals: 843)
+#kLinearN: 3 (#terms: 647)
+[Symmetry] Graph for symmetry has 2'298 nodes and 7'408 arcs.
+[Symmetry] Symmetry computation done. time: 0.000391875 dtime: 0.00067079
+[Symmetry] #generators: 1, average support size: 6
+[Symmetry] 3 orbits on 6 variables with sizes: 2,2,2
+
+Preloading model.
+#Bound   0.17s best:-inf  next:[-0,1252215] initial_domain
+
+Starting search at 0.17s with 1 workers.
+1 full problem subsolver: [main]
+
+#Bound   0.26s best:-inf  next:[-0,30000] main
+#1       0.26s best:29892 next:[29893,30000] main
+#2       0.28s best:29982 next:[29983,30000] main
+#Bound   0.28s best:29982 next:[29985,30000] main
+#3       0.28s best:29985 next:[29986,30000] main
+#4       0.29s best:29997 next:[29998,30000] main
+#5       0.29s best:30000 next:[]         main
+#Done    0.29s main
+
+Task timing           n [     min,      max]      avg      dev     time         n [     min,      max]      avg      dev    dtime
+      'main':         1 [122.62ms, 122.62ms] 122.62ms   0.00ns 122.62ms         1 [ 31.24ms,  31.24ms]  31.24ms   0.00ns  31.24ms
+
+Search stats    Bools  Conflicts  Branches  Restarts  BacktrackToRoot  Backtrack  BoolPropag  IntegerPropag
+       'main':    379         24     2'260         0              989      1'798      27'897         68'514
+
+SAT formula    Fixed  Equiv  Total  VarLeft  BinaryClauses  PermanentClauses  TemporaryClauses
+      'main':    253      0    379      126            528                 0                20
+
+SAT stats    ClassicMinim  LitRemoved  LitRemovedBinary  LitLearned  LitForgotten  Subsumed
+    'main':            16         595               812         572             0         4
+
+Vivification    Clauses  Decisions  LitTrue  Subsumed  LitRemoved  DecisionReused  Conflicts
+       'main':        0          0        0         0           0               0          0
+
+Clause deletion    at_true  l_and_not(l)  to_binary  sub_conflict  sub_extra  sub_decisions  sub_eager  sub_vivify  sub_probing  sub_inpro  blocked  eliminated  forgotten  promoted  conflicts
+          'main':        0             0          0             4          0              0          0           0            0          0        0           0          0        33         24
+
+Lp stats    Component  Iterations  AddedCuts  OPTIMAL  DUAL_F.  DUAL_U.
+   'main':          1         582         22       63        0        0
+
+Lp dimension     Final dimension of first component
+       'main':  516 rows, 380 columns, 5284 entries
+
+Lp debug    CutPropag  CutEqPropag  Adjust  Overflow  Bad  BadScaling
+   'main':          0            0       0         0   16           0
+
+Lp pool    Constraints  Updates  Simplif  Merged  Shortened  Split  Strengthened  Cuts/Call
+  'main':          579        0      593       0        553      1             0      22/24
+
+Lp Cut       main
+     CG_FF:     2
+      CG_K:     2
+     CG_KL:     2
+      CG_R:     2
+  MIR_1_FF:     4
+   MIR_1_K:     2
+  MIR_1_KL:     4
+   MIR_1_R:     4
+
+Solutions (5)    Num   Rank
+        'main':   10  [0,5]
+
+Objective bounds     Num
+  'initial_domain':    1
+            'main':    2
+
+Solution repositories    Added  Queried  Synchro
+    'alternative_path':      1        0        1
+      'best_solutions':      5        0        5
+   'fj solution hints':      0        0        0
+
+LRAT_status: NA
+CpSolverResponse summary:
+status: OPTIMAL
+objective: 30000
+best_bound: 30000
+integers: 443
+booleans: 379
+conflicts: 24
+branches: 2260
+propagations: 27897
+integer_propagations: 68514
+restarts: 0
+lp_iterations: 582
+walltime: 0.292597
+usertime: 0.292597
+deterministic_time: 0.140185
+gap_integral: 0
+solution_fingerprint: 0x3edffd5adec80211
+
+
+BEGIN oracle solve 2
+
+Starting CP-SAT solver v9.15.6755
+Parameters: random_seed: 0 max_time_in_seconds: 1 log_search_progress: true num_search_workers: 1 log_to_stdout: false
+Forcing sequential search as assumptions are not supported in multi-thread.
+Forcing presolve to keep all feasible solutions in the presence of assumptions.
+
+Initial satisfaction model '': (model_fingerprint: 0x9e4a47da42e0ac49)
+#Variables: 3'815 (3'815 primary variables)
+  - 3'640 Booleans in [0,1]
+  - 70 in [0,100]
+  - 105 constants in {1,2,3,4,6,7,10,12,17,19,20,22,26,27,31,37,38,44,47,50,87,98} 
+#kBoolOr: 595 (#literals: 4'760)
+#kLinear2: 141 (#enforced: 36 #multi: 33)
+#kLinear3: 3'570 (#enforced: 3'570)
+#kTable: 35
+
+Starting presolve at 0.00s
+The solution hint is incomplete: 9 out of 3710 non fixed variables hinted.
+  9.45e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=1 
+  2.58e-05s  0.00e+00d  [ExtractEncodingFromLinear] 
+  8.73e-05s  0.00e+00d  [DetectDuplicateConstraints] 
+  1.08e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=30 
+  1.56e-02s  3.38e-03d  [Probe] #probed=4'294 #new_binary_clauses=7'374 
+  1.35e-05s  0.00e+00d  [MaxClique] 
+  4.02e-03s  0.00e+00d  [PresolveToFixPoint] #num_loops=1 
+  3.49e-04s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  6.68e-05s  0.00e+00d  [DetectDuplicateConstraints] 
+  7.38e-05s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=30 
+  2.48e-05s  0.00e+00d  [DetectDominatedLinearConstraints] 
+  4.31e-04s  0.00e+00d  [DetectDifferentVariables] 
+  2.29e-04s  9.79e-06d  [ProcessSetPPC] #relevant_constraints=595 
+  5.21e-04s  3.44e-05d  [TransformClausesToExactlyOne] #num_amos=1'034 #num_clauses=595 #num_checked=595 
+  1.03e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  3.03e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  1.17e-04s  3.10e-05d  [FindBigAtMostOneAndLinearOverlap] 
+  6.16e-04s  1.97e-04d  [FindBigVerticalLinearOverlap] 
+  2.20e-05s  0.00e+00d  [FindBigHorizontalLinearOverlap] 
+  2.30e-04s  1.63e-05d  [MergeClauses] 
+  3.98e-03s  0.00e+00d  [PresolveToFixPoint] 
+  3.98e-03s  0.00e+00d  [PresolveToFixPoint] 
+  8.59e-05s  0.00e+00d  [DetectDuplicateConstraints] 
+  1.07e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=30 
+  1.55e-02s  3.52e-03d  [Probe] #probed=4'294 #new_binary_clauses=7'021 
+  8.02e-04s  3.51e-04d  [MaxClique] 
+  4.13e-03s  0.00e+00d  [PresolveToFixPoint] 
+  4.98e-04s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  9.19e-05s  0.00e+00d  [DetectDuplicateConstraints] 
+  1.01e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=30 
+  2.56e-05s  0.00e+00d  [DetectDominatedLinearConstraints] 
+  5.52e-04s  0.00e+00d  [DetectDifferentVariables] 
+  5.25e-04s  2.81e-05d  [ProcessSetPPC] #relevant_constraints=1'629 #num_inclusions=1'021 
+  5.74e-04s  1.73e-05d  [TransformClausesToExactlyOne] #num_amos=2'068 #num_clauses=595 #num_checked=595 
+  1.46e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  3.51e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  3.33e-04s  2.27e-04d  [FindBigAtMostOneAndLinearOverlap] 
+  6.42e-04s  2.07e-04d  [FindBigVerticalLinearOverlap] 
+  3.21e-05s  0.00e+00d  [FindBigHorizontalLinearOverlap] 
+  2.34e-04s  1.63e-05d  [MergeClauses] 
+  4.12e-03s  0.00e+00d  [PresolveToFixPoint] 
+  4.06e-03s  0.00e+00d  [PresolveToFixPoint] 
+  2.41e-04s  0.00e+00d  [DetectDuplicateConstraints] #duplicates=1'034 
+  1.30e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=30 
+  1.58e-02s  3.52e-03d  [Probe] #probed=4'294 #new_binary_clauses=7'021 
+  7.86e-04s  3.51e-04d  [MaxClique] 
+  4.18e-03s  0.00e+00d  [PresolveToFixPoint] 
+  5.17e-04s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  1.17e-04s  0.00e+00d  [DetectDuplicateConstraints] 
+  1.04e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=30 
+  3.29e-05s  0.00e+00d  [DetectDominatedLinearConstraints] 
+  4.32e-04s  0.00e+00d  [DetectDifferentVariables] 
+  5.16e-04s  2.81e-05d  [ProcessSetPPC] #relevant_constraints=1'629 #num_inclusions=1'021 
+  5.96e-04s  1.73e-05d  [TransformClausesToExactlyOne] #num_amos=2'068 #num_clauses=595 #num_checked=595 
+  1.56e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  4.26e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  3.63e-04s  2.27e-04d  [FindBigAtMostOneAndLinearOverlap] 
+  6.67e-04s  2.07e-04d  [FindBigVerticalLinearOverlap] 
+  4.64e-05s  0.00e+00d  [FindBigHorizontalLinearOverlap] 
+  2.43e-04s  1.63e-05d  [MergeClauses] 
+  4.15e-03s  0.00e+00d  [PresolveToFixPoint] 
+  2.79e-05s  0.00e+00d  [MergeNoOverlap] 
+  2.84e-05s  0.00e+00d  [MergeNoOverlap2D] 
+
+Presolve summary:
+  - 0 affine relations were detected.
+  - rule 'bool_or: fixed literals' was applied 595 times.
+  - rule 'bool_or: only one literal' was applied 1'478 times.
+  - rule 'deductions: 4186 stored' was applied 1 time.
+  - rule 'duplicate: removed constraint' was applied 1'034 times.
+  - rule 'incompatible linear: add implication' was applied 3'102 times.
+  - rule 'linear1: x in domain' was applied 105 times.
+  - rule 'linear2: implied ax + by = cte has only one solution' was applied 24 times.
+  - rule 'linear: always true' was applied 1 time.
+  - rule 'linear: divide by GCD' was applied 2 times.
+  - rule 'linear: fixed or dup variables' was applied 105 times.
+  - rule 'presolve: 1618 unused variables removed.' was applied 1 time.
+  - rule 'presolve: iteration' was applied 3 times.
+  - rule 'probing: simplified clauses' was applied 18 times.
+  - rule 'table: all constant' was applied 35 times.
+  - rule 'table: negative table without tuples' was applied 35 times.
+  - rule 'table: remove expressions' was applied 35 times.
+  - rule 'variables: detect half reified value encoding' was applied 48 times.
+
+Presolved satisfaction model '': (model_fingerprint: 0x1ddb4eef78fc5d30)
+#Variables: 2'197 (2'197 primary variables)
+  - 2'127 Booleans in [0,1]
+  - 3 in [0,2]
+  - 3 in [0,13]
+  - 3 in [0,50]
+  - 3 in [0,53]
+  - 4 in [0,56]
+  - 3 in [0,62]
+  - 3 in [0,63]
+  - 3 in [0,69]
+  - 4 in [0,73]
+  - 1 in [0,74]
+  - 3 in [0,78]
+  - 3 in [0,80]
+  - 3 in [0,81]
+  - 1 in [0,83]
+  - 3 in [0,88]
+  - 3 in [0,90]
+  - 3 in [0,93]
+  - 6 in [0,94]
+  - 6 in [0,96]
+  - 3 in [0,97]
+  - 6 in [0,98]
+#kBoolAnd: 2'068 (#enforced: 2'068) (#literals: 4'136)
+#kBoolOr: 595 (#literals: 3'264)
+#kLinear1: 50 (#enforced: 50)
+#kLinear2: 2'101 (#enforced: 2'101 #multi: 33)
+[Symmetry] Graph for symmetry has 9'179 nodes and 16'004 arcs.
+[Symmetry] Symmetry computation done. time: 0.00149953 dtime: 0.00330583
+
+Preloading model.
+The solution hint is incomplete: 6 out of 2197 non fixed variables hinted.
+
+Starting search at 0.11s with 1 workers.
+1 full problem subsolver: [main]
+
+
+Task timing           n [     min,      max]      avg      dev     time         n [     min,      max]      avg      dev    dtime
+      'main':         1 [886.00ms, 886.00ms] 886.00ms   0.00ns 886.00ms         1 [379.21ms, 379.21ms] 379.21ms   0.00ns 379.21ms
+
+Search stats    Bools  Conflicts  Branches  Restarts  BacktrackToRoot  Backtrack  BoolPropag  IntegerPropag
+       'main':  2'157     10'879    33'272        55            4'350     15'183   1'167'126        224'523
+
+SAT formula    Fixed  Equiv  Total  VarLeft  BinaryClauses  PermanentClauses  TemporaryClauses
+      'main':      0      0  2'157    2'157         14'976               841             5'476
+
+SAT stats    ClassicMinim  LitRemoved  LitRemovedBinary  LitLearned  LitForgotten  Subsumed
+    'main':         5'364      48'738             2'139     390'954       168'955       298
+
+Vivification    Clauses  Decisions  LitTrue  Subsumed  LitRemoved  DecisionReused  Conflicts
+       'main':        0          0        0         0           0               0          0
+
+Clause deletion    at_true  l_and_not(l)  to_binary  sub_conflict  sub_extra  sub_decisions  sub_eager  sub_vivify  sub_probing  sub_inpro  blocked  eliminated  forgotten  promoted  conflicts
+          'main':        0             0          0           272         46              0         26           0            0         27        0           0      4'784    26'582     10'879
+
+Solution repositories    Added  Queried  Synchro
+    'alternative_path':      0        0        0
+      'best_solutions':      0        0        0
+   'fj solution hints':      0        0        0
+
+LRAT_status: NA
+CpSolverResponse summary:
+status: UNKNOWN
+objective: NA
+best_bound: NA
+integers: 70
+booleans: 2157
+conflicts: 10879
+branches: 33272
+propagations: 1167126
+integer_propagations: 224523
+restarts: 55
+lp_iterations: 0
+walltime: 1.00071
+usertime: 1.00071
+deterministic_time: 0.391618
+gap_integral: 0
+
+
+BEGIN oracle solve 3
+
+Starting CP-SAT solver v9.15.6755
+Parameters: random_seed: 0 max_time_in_seconds: 3594.6246957980329 log_search_progress: true num_search_workers: 1 log_to_stdout: false
+
+Initial satisfaction model '': (model_fingerprint: 0x1979d10eef8035c9)
+#Variables: 2'378 (2'203 primary variables)
+  - 2'133 Booleans in [0,1]
+  - 3 in [0][2]
+  - 3 in [0][2][4][6,44][46][48][50]
+  - 4 in [0][2][4][6,50][52][54][56]
+  - 3 in [0][2][4][6,63][65][67][69]
+  - 3 in [0][2][4][6,67][69][71][73]
+  - 3 in [0][2][4][6,72][74][76][78]
+  - 1 in [0][2][4][6,77][79][81][83]
+  - 3 in [0][2][4][6,84][86][88][90]
+  - 3 in [0][2][4][6,87][89][91][93]
+  - 3 in [0][2][4][6,88][90][92][94]
+  - 6 in [0][2][4][6,90][92][94][96]
+  - 3 in [0][2][4][6,92][94][96][98]
+  - 3 in [0][2,11][13]
+  - 3 in [0][2,51][53]
+  - 3 in [0][2,60][62]
+  - 3 in [0][2,61][63]
+  - 1 in [0][2,71][73]
+  - 1 in [0][2,72][74]
+  - 3 in [0][2,78][80]
+  - 3 in [0][2,79][81]
+  - 3 in [0][2,86][88]
+  - 3 in [0][2,92][94]
+  - 3 in [0][2,95][97]
+  - 3 in [0][2,96][98]
+  - 175 constants in {0,1,2,3,4,6,7,10,12,17,19,20,22,26,27,31,37,38,44,47,50,87,98} 
+#kBoolOr: 595 (#literals: 2'065)
+#kCumulative: 3 (#intervals: 105, #optional: 105)
+#kExactlyOne: 35 (#literals: 35)
+#kInterval: 105 (#enforced: 105)
+#kLinear1: 140 (#enforced: 105)
+#kLinear2: 342 (#enforced: 99) (#complex_domain: 33)
+#kLinear3: 2'065 (#enforced: 2'065)
+
+Starting presolve at 0.00s
+The solution hint is incomplete: 29 out of 2203 non fixed variables hinted.
+  7.84e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.99e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=3 #num_dual_strengthening=2 
+  2.14e-05s  0.00e+00d  [ExtractEncodingFromLinear] 
+  1.05e-04s  0.00e+00d  [DetectDuplicateColumns] 
+  1.46e-04s  0.00e+00d  [DetectDuplicateConstraints] #duplicates=34 
+[Symmetry] Graph for symmetry has 5'348 nodes and 8'544 arcs.
+[Symmetry] Symmetry computation done. time: 0.000776052 dtime: 0.00150882
+[SAT presolve] num removable Booleans: 0 / 1'924
+[SAT presolve] num trivial clauses: 0
+[SAT presolve] [0s] clauses:472 literals:1'819 vars:1'780 one_side_vars:1759 simple_definition:18 singleton_clauses:0
+[SAT presolve] [4.5025e-05s] clauses:472 literals:1'819 vars:1'780 one_side_vars:1759 simple_definition:18 singleton_clauses:0
+[SAT presolve] [9.4067e-05s] clauses:472 literals:1'819 vars:1'780 one_side_vars:1759 simple_definition:18 singleton_clauses:0
+  1.90e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=42 
+  2.40e-02s  4.47e-03d  [Probe] #probed=4'170 #fixed_bools=6 #new_bounds=2 #new_binary_clauses=10'463 
+  6.66e-05s  2.82e-05d  [MaxClique] 
+  7.90e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.08e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=2 #num_dual_strengthening=1 
+  1.58e-03s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  9.65e-05s  0.00e+00d  [DetectDuplicateConstraints] 
+  9.94e-05s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=38 
+  3.31e-05s  2.00e-07d  [DetectDominatedLinearConstraints] #relevant_constraints=30 
+  8.00e-04s  0.00e+00d  [DetectDifferentVariables] #different=144 #cliques=26 #size=155 
+  1.66e-04s  5.42e-06d  [ProcessSetPPC] #relevant_constraints=466 
+  3.54e-04s  1.92e-05d  [TransformClausesToExactlyOne] #num_amos=869 #num_clauses=451 #num_checked=451 
+  8.59e-05s  0.00e+00d  [DetectEncodedComplexDomains] 
+  2.80e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  1.05e-04s  2.69e-05d  [FindBigAtMostOneAndLinearOverlap] 
+  5.90e-04s  1.83e-04d  [FindBigVerticalLinearOverlap] 
+  1.89e-05s  0.00e+00d  [FindBigHorizontalLinearOverlap] 
+  1.54e-04s  8.86e-06d  [MergeClauses] 
+  8.89e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.01e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  8.80e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.00e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  1.29e-04s  0.00e+00d  [DetectDuplicateColumns] 
+  3.07e-04s  0.00e+00d  [DetectDuplicateConstraints] #duplicates=155 
+[Symmetry] Graph for symmetry has 8'771 nodes and 13'781 arcs.
+[Symmetry] Symmetry computation done. time: 0.00138862 dtime: 0.00284471
+[SAT presolve] num removable Booleans: 0 / 1'918
+[SAT presolve] num trivial clauses: 0
+[SAT presolve] [0s] clauses:1'320 literals:3'509 vars:1'774 one_side_vars:51 simple_definition:1'720 singleton_clauses:0
+[SAT presolve] [9.076e-05s] clauses:1'320 literals:3'509 vars:1'774 one_side_vars:51 simple_definition:1'720 singleton_clauses:0
+[SAT presolve] [0.000137s] clauses:1'320 literals:3'509 vars:1'774 one_side_vars:51 simple_definition:1'720 singleton_clauses:0
+  2.19e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=38 
+  4.25e-02s  5.56e-03d  [Probe] #probed=4'168 #new_binary_clauses=10'018 
+  6.89e-04s  4.77e-04d  [MaxClique] 
+  8.97e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.03e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  1.71e-03s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  1.45e-04s  0.00e+00d  [DetectDuplicateConstraints] 
+  1.24e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=38 
+  3.99e-05s  2.00e-07d  [DetectDominatedLinearConstraints] #relevant_constraints=30 
+  5.52e-04s  0.00e+00d  [DetectDifferentVariables] 
+  4.04e-04s  1.82e-05d  [ProcessSetPPC] #relevant_constraints=1'320 #num_inclusions=854 
+  4.17e-04s  1.92e-05d  [TransformClausesToExactlyOne] #num_amos=1'723 #num_clauses=451 #num_checked=451 
+  1.38e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  3.46e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  2.71e-04s  1.89e-04d  [FindBigAtMostOneAndLinearOverlap] 
+  6.10e-04s  1.90e-04d  [FindBigVerticalLinearOverlap] 
+  3.22e-05s  0.00e+00d  [FindBigHorizontalLinearOverlap] 
+  1.76e-04s  8.86e-06d  [MergeClauses] 
+  9.99e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.03e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  1.00e-03s  0.00e+00d  [DetectDominanceRelations] 
+  1.02e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  1.31e-04s  0.00e+00d  [DetectDuplicateColumns] 
+  2.76e-04s  0.00e+00d  [DetectDuplicateConstraints] #duplicates=854 
+[Symmetry] Graph for symmetry has 8'771 nodes and 13'781 arcs.
+[Symmetry] Symmetry computation done. time: 0.00138854 dtime: 0.00284471
+[SAT presolve] num removable Booleans: 0 / 1'918
+[SAT presolve] num trivial clauses: 0
+[SAT presolve] [0s] clauses:1'320 literals:3'509 vars:1'774 one_side_vars:51 simple_definition:1'720 singleton_clauses:0
+[SAT presolve] [9.5369e-05s] clauses:1'320 literals:3'509 vars:1'774 one_side_vars:51 simple_definition:1'720 singleton_clauses:0
+[SAT presolve] [0.000141537s] clauses:1'320 literals:3'509 vars:1'774 one_side_vars:51 simple_definition:1'720 singleton_clauses:0
+  1.97e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=38 
+  4.09e-02s  5.56e-03d  [Probe] #probed=4'168 #new_binary_clauses=10'018 
+  7.09e-04s  4.77e-04d  [MaxClique] 
+  9.36e-04s  0.00e+00d  [DetectDominanceRelations] 
+  1.03e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  1.74e-03s  0.00e+00d  [ProcessAtMostOneAndLinear] 
+  1.53e-04s  0.00e+00d  [DetectDuplicateConstraints] 
+  1.39e-04s  0.00e+00d  [DetectDuplicateConstraintsWithDifferentEnforcements] #without_enforcements=38 
+  4.91e-05s  2.00e-07d  [DetectDominatedLinearConstraints] #relevant_constraints=30 
+  4.52e-04s  0.00e+00d  [DetectDifferentVariables] 
+  4.08e-04s  1.82e-05d  [ProcessSetPPC] #relevant_constraints=1'320 #num_inclusions=854 
+  4.22e-04s  1.92e-05d  [TransformClausesToExactlyOne] #num_amos=1'723 #num_clauses=451 #num_checked=451 
+  1.45e-04s  0.00e+00d  [DetectEncodedComplexDomains] 
+  4.26e-05s  0.00e+00d  [FindAlmostIdenticalLinearConstraints] 
+  3.10e-04s  1.89e-04d  [FindBigAtMostOneAndLinearOverlap] 
+  6.19e-04s  1.90e-04d  [FindBigVerticalLinearOverlap] 
+  3.72e-05s  0.00e+00d  [FindBigHorizontalLinearOverlap] 
+  1.86e-04s  8.85e-06d  [MergeClauses] 
+  1.07e-03s  0.00e+00d  [DetectDominanceRelations] 
+  1.04e-02s  7.56e-07d  [PresolveToFixPoint] #num_loops=1 #num_dual_strengthening=1 
+  1.29e-03s  0.00e+00d  [MergeNoOverlap] 
+  3.38e-05s  0.00e+00d  [MergeNoOverlap2D] 
+
+Presolve summary:
+  - 147 affine relations were detected.
+  - rule 'TODO dual: only one blocking constraint?' was applied 17'722 times.
+  - rule 'TODO dual: only one blocking enforced constraint?' was applied 7'986 times.
+  - rule 'affine: new relation' was applied 147 times.
+  - rule 'at_most_one: removed literals' was applied 6 times.
+  - rule 'at_most_one: size one' was applied 6 times.
+  - rule 'bool_and: x => x' was applied 144 times.
+  - rule 'bool_or: implications' was applied 147 times.
+  - rule 'bool_or: only one literal' was applied 33 times.
+  - rule 'cumulative: max profile is always under the min capacity' was applied 1 time.
+  - rule 'cumulative: merged demands of identical interval' was applied 1 time.
+  - rule 'deductions: 4418 stored' was applied 1 time.
+  - rule 'dual: enforced equivalence' was applied 144 times.
+  - rule 'duplicate: remapped duplicate intervals' was applied 2 times.
+  - rule 'duplicate: removed constraint' was applied 1'043 times.
+  - rule 'enforcement: false literal' was applied 6 times.
+  - rule 'enforcement: true literal' was applied 33 times.
+  - rule 'exactly_one: satisfied' was applied 35 times.
+  - rule 'incompatible linear: add implication' was applied 2'562 times.
+  - rule 'intervals: change duplicate index inside constraint' was applied 34 times.
+  - rule 'intervals: removed unused interval' was applied 1 time.
+  - rule 'linear1: x in domain' was applied 35 times.
+  - rule 'linear2: convert ax + by != cte to clauses' was applied 3 times.
+  - rule 'linear2: implied ax + by = cte has only one solution' was applied 42 times.
+  - rule 'linear: always true' was applied 381 times.
+  - rule 'linear: divide by GCD' was applied 6 times.
+  - rule 'linear: remapped using affine relations' was applied 30 times.
+  - rule 'linear: simplified rhs' was applied 18 times.
+  - rule 'new_bool: var with 2 values' was applied 3 times.
+  - rule 'no_overlap: inferred from x != y constraints' was applied 26 times.
+  - rule 'presolve: 249 unused variables removed.' was applied 1 time.
+  - rule 'presolve: iteration' was applied 3 times.
+  - rule 'probing: simplified clauses' was applied 6 times.
+  - rule 'variables with 2 values: create encoding literal' was applied 3 times.
+  - rule 'variables with 2 values: new affine relation' was applied 3 times.
+  - rule 'variables: detect half reified value encoding' was applied 66 times.
+
+Presolved satisfaction model '': (model_fingerprint: 0xd1572ab53cbd9487)
+#Variables: 1'985 (1'985 primary variables)
+  - 1'918 Booleans in [0,1]
+  - 3 in [0][2][4][6,44][46][48][50]
+  - 4 in [0][2][4][6,50][52][54][56]
+  - 3 in [0][2][4][6,63][65][67][69]
+  - 3 in [0][2][4][6,67][69][71][73]
+  - 3 in [0][2][4][6,72][74][76][78]
+  - 1 in [0][2][4][6,77][79][81][83]
+  - 3 in [0][2][4][6,84][86][88][90]
+  - 3 in [0][2][4][6,87][89][91][93]
+  - 3 in [0][2][4][6,88][90][92][94]
+  - 6 in [0][2][4][6,90][92][94][96]
+  - 3 in [0][2][4][6,92][94][96][98]
+  - 3 in [0][2,11][13]
+  - 3 in [0][2,51][53]
+  - 3 in [0][2,60][62]
+  - 3 in [0][2,61][63]
+  - 1 in [0][2,71][73]
+  - 1 in [0][2,72][74]
+  - 3 in [0][2,78][80]
+  - 3 in [0][2,79][81]
+  - 3 in [0][2,86][88]
+  - 3 in [0][2,92][94]
+  - 3 in [0][2,95][97]
+  - 1 in [0][2,96]
+  - 1 in [0][2,96][98]
+  - 1 in [2,96][98]
+#kBoolAnd: 1'717 (#enforced: 1'717) (#literals: 3'440)
+#kBoolOr: 451 (#literals: 1'771)
+#kCumulative: 2 (#intervals: 70)
+#kInterval: 70
+#kLinear1: 60 (#enforced: 60)
+#kLinear2: 2'053 (#enforced: 2'023)
+#kNoOverlap: 26 (#intervals: 155)
+[Symmetry] Graph for symmetry has 8'375 nodes and 13'781 arcs.
+[Symmetry] Symmetry computation done. time: 0.00128768 dtime: 0.00265337
+
+Preloading model.
+The solution hint is incomplete: 0 out of 1985 non fixed variables hinted.
+
+Starting search at 0.25s with 1 workers.
+1 full problem subsolver: [main]
+
+
+Task timing           n [     min,      max]      avg      dev     time         n [     min,      max]      avg      dev    dtime
+      'main':         1 [  59.91m,   59.91m]   59.91m   0.00ns   59.91m         1 [  30.50m,   30.50m]   30.50m   0.00ns   30.50m
+
+Search stats    Bools   Conflicts    Branches  Restarts  BacktrackToRoot   Backtrack     BoolPropag  IntegerPropag
+       'main':  1'940  14'341'333  36'160'215    42'199        1'915'470  16'688'424  2'290'037'314    505'035'028
+
+SAT formula    Fixed  Equiv  Total  VarLeft  BinaryClauses  PermanentClauses  TemporaryClauses
+      'main':      0      0  1'940    1'940         19'788           186'224            11'510
+
+SAT stats    ClassicMinim   LitRemoved  LitRemovedBinary   LitLearned  LitForgotten   Subsumed
+    'main':    10'828'056  212'076'552        36'582'029  432'423'809   389'579'016  1'533'545
+
+Vivification      Clauses  Decisions  LitTrue  Subsumed  LitRemoved  DecisionReused  Conflicts
+       'main':  1'627'077  9'805'773        0    48'195     510'911         513'348      7'301
+
+Clause deletion    at_true  l_and_not(l)  to_binary  sub_conflict  sub_extra  sub_decisions  sub_eager  sub_vivify  sub_probing  sub_inpro  blocked  eliminated   forgotten    promoted   conflicts
+          'main':        0             0          1     1'445'089     49'483         64'275     88'456      48'195          262      5'475        0           0  12'442'139  39'557'408  14'341'333
+
+Lp stats    Component  Iterations  AddedCuts     OPTIMAL  DUAL_F.  DUAL_U.
+   'main':         10           0          0  17'987'967        0        0
+
+Lp dimension    Final dimension of first component
+       'main':        0 rows, 3 columns, 0 entries
+
+Lp debug    CutPropag  CutEqPropag  Adjust  Overflow  Bad  BadScaling
+   'main':          0            0       0         0    0           0
+
+Lp pool    Constraints  Updates  Simplif  Merged  Shortened  Split  Strengthened  Cuts/Call
+  'main':           30        0        0       0          0      0             0        0/0
+
+Solution repositories    Added  Queried  Synchro
+    'alternative_path':      0        0        0
+      'best_solutions':      0        0        0
+   'fj solution hints':      0        0        0
+
+LRAT_status: NA
+CpSolverResponse summary:
+status: UNKNOWN
+objective: NA
+best_bound: NA
+integers: 70
+booleans: 1940
+conflicts: 14341333
+branches: 36160215
+propagations: 2290037314
+integer_propagations: 505035028
+restarts: 42199
+lp_iterations: 0
+walltime: 3594.65
+usertime: 3594.65
+deterministic_time: 1829.75
+gap_integral: 0
+

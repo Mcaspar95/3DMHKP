@@ -91,6 +91,13 @@ not directly comparable.
 
 ## Beasley 2D simulated annealing
 
+Submit `sbatch slurm_beasley2d_SA_nrot.sbatch` to run the standalone
+Anchor-SA solver without rotations on all 630 instances. Each array task
+uses a 30-second budget and writes an audited JSON result to
+`results_Beasley2D_anchor_SA_nrot/<array-job-id>/`. Override the budget with
+`sbatch --export=ALL,BEASLEY2D_ANCHOR_SA_SECONDS=60 slurm_beasley2d_SA_nrot.sbatch`.
+The job compiles the solver with capacity for 4,096 boxes and requires `cc`.
+
 Submit `sbatch slurm_beasley2d_SA.sbatch` for fixed-orientation packings of
 the 210 instances in each of `ngcutfs1`, `ngcutfs2` and `ngcutfs3`. Each task
 runs SA for 30 seconds; results and a dependent summary are written to

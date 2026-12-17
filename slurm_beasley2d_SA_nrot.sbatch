@@ -1,12 +1,12 @@
 #!/bin/bash -l
-#SBATCH -J 2DKP-Beasley-SA-nrot
+#SBATCH -J 2DKP-Beasley-anchor-SA-nrot
 #SBATCH --array=0-629
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=2G
+#SBATCH --mem=3G
 #SBATCH --time=00:10:00
 #SBATCH --mail-type=END,FAIL
-#SBATCH --constraint="XEON_E5_2637v3"
+#SBATCH --constraint="EPYC_7262"
 
 set -euo pipefail
 source /home/mcaspar/3DPCPTP/bin/activate
@@ -17,255 +17,155 @@ export NUMEXPR_NUM_THREADS=1
 export PYTHONDONTWRITEBYTECODE=1
 
 cd "${SLURM_SUBMIT_DIR}"
-: "${BEASLEY_RESULT_DIR:=${SLURM_SUBMIT_DIR}/results_Beasley2D_SA_nrot/${SLURM_ARRAY_JOB_ID}}"
-export BEASLEY_RESULT_DIR
-
-if [ "${BEASLEY_SUMMARIZE:-0}" = "1" ]; then
-    python3 - <<'PY'
-import json
-from pathlib import Path
-
-SETS = ("ngcutfs1", "ngcutfs2", "ngcutfs3")
-INSTANCES_PER_SET = 210
-EXPECTED_COUNT = len(SETS) * INSTANCES_PER_SET
-results_dir = Path(__import__("os").environ["BEASLEY_RESULT_DIR"])
-results = []
-missing = []
-for set_name in SETS:
-    for i in range(1, INSTANCES_PER_SET + 1):
-        stem = f"{set_name}-{i:03}"
-        path = results_dir / f"{stem}.json"
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if data.get("instance_name") != stem:
-                raise ValueError(f"{path}: wrong instance name {data.get('instance_name')!r}")
-            results.append(data)
-        else:
-            missing.append(stem)
-
-comparable = [r for r in results if r.get("one_dimensional_deviation_percent") is not None]
-optimal = [r for r in results if r.get("proven_optimal")]
-timed = [r for r in results if r.get("best_found_seconds") is not None]
-
-summary = {
-    "instances_expected": EXPECTED_COUNT,
-    "results_present": len(results),
-    "missing_instances": missing,
-    "proven_optimal_against_1d_bound": len(optimal),
-    "average_1d_deviation_percent": (
-        sum(r["one_dimensional_deviation_percent"] for r in comparable) / len(comparable)
-        if comparable else None
-    ),
-    "average_runtime_seconds": (
-        sum(r["runtime_seconds"] for r in results) / len(results)
-        if results else None
-    ),
-    "time_to_best_count": len(timed),
-    "average_time_to_best_seconds": (
-        sum(r["best_found_seconds"] for r in timed) / len(timed)
-        if timed else None
-    ),
-}
-
-results_dir.mkdir(parents=True, exist_ok=True)
-output = results_dir / "summary.json"
-output.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-print(json.dumps(summary, indent=2))
-if missing:
-    raise SystemExit("Some instance results are missing; summary is incomplete")
-PY
-    exit
+export LC_ALL=C
+if ! command -v cc >/dev/null 2>&1; then
+    echo "Anchor SA requires a C compiler (cc)" >&2
+    exit 1
+fi
+if [ ! -f "${SLURM_SUBMIT_DIR}/3dkp_wendt1412/native_anchor_sa/src/anchor_sa.c" ]; then
+    echo "Missing native Anchor-SA sources in ${SLURM_SUBMIT_DIR}/3dkp_wendt1412" >&2
+    exit 1
 fi
 
-case "${BEASLEY_SA_DECODER:-c}" in
-    c)
-        : "${SA_2D_DECODER_LIBRARY:=${SLURM_SUBMIT_DIR}/sa_2d_decoder.so}"
-        export SA_2D_DECODER_LIBRARY
-        if [ ! -r "${SA_2D_DECODER_LIBRARY}" ]; then
-            echo "C decoder not found: ${SA_2D_DECODER_LIBRARY}. Compile it first; see README.md." >&2
-            exit 1
-        fi
-        ;;
-    python)
-        unset SA_2D_DECODER_LIBRARY
-        ;;
-    *)
-        echo "BEASLEY_SA_DECODER must be c or python" >&2
-        exit 1
-        ;;
-esac
+results_dir="${SLURM_SUBMIT_DIR}/results_Beasley2D_anchor_SA_nrot/${SLURM_ARRAY_JOB_ID}"
+mkdir -p "${results_dir}"
 
-mkdir -p "${BEASLEY_RESULT_DIR}"
-if [ "${SLURM_ARRAY_TASK_ID}" = "0" ]; then
-    sbatch --dependency="afterany:${SLURM_ARRAY_JOB_ID}" \
-        --job-name=2DKP-Beasley-SA-nrot-summary --array=0 \
-        --ntasks=1 --cpus-per-task=1 --mem=2G --time=00:10:00 \
-        --export=ALL,BEASLEY_SUMMARIZE=1 \
-        "${SLURM_SUBMIT_DIR}/slurm_beasley2d_SA.sbatch" \
-        || echo "Summary submission failed; run summary manually from ${BEASLEY_RESULT_DIR}" >&2
-fi
-
-python3 - <<'PY'
-import importlib.util
+# Override with sbatch --export=ALL,BEASLEY2D_ANCHOR_SA_SECONDS=60.
+python3 - "${SLURM_ARRAY_TASK_ID}" "${results_dir}" "${BEASLEY2D_ANCHOR_SA_SECONDS:-30}" <<'PY'
+import hashlib
 import json
+import math
 import os
-import random
+import subprocess
+import sys
 import tempfile
 import time
-from argparse import Namespace
 from pathlib import Path
 
-import beasley2d_opt
+from beasley2d_instances import INSTANCE_COUNT, read_instances
 
-BASE = Path(os.environ["SLURM_SUBMIT_DIR"])
-results_dir = Path(os.environ["BEASLEY_RESULT_DIR"])
-instance_id = int(os.environ["SLURM_ARRAY_TASK_ID"])
-if not 0 <= instance_id < 630:
-    raise SystemExit("SLURM_ARRAY_TASK_ID must be in [0, 629]")
+base = Path(os.environ["SLURM_SUBMIT_DIR"])
+native_dir = base / "3dkp_wendt1412" / "native_anchor_sa"
+sets = ("ngcutfs2", "ngcutfs3", "ngcutfs1")
+task = int(sys.argv[1])
+output_dir = Path(sys.argv[2])
+seconds = float(sys.argv[3])
+max_items = 4096
+if not 0 <= task < len(sets) * INSTANCE_COUNT:
+    raise ValueError(f"Invalid array task ID: {task}")
+if not math.isfinite(seconds) or seconds <= 0:
+    raise ValueError("BEASLEY2D_ANCHOR_SA_SECONDS must be finite and positive")
 
-instances_per_set = 210
-set_names = ("ngcutfs2", "ngcutfs3", "ngcutfs1")
-set_index, local_id = divmod(instance_id, instances_per_set)
-set_name = set_names[set_index]
-instance_stem = f"{set_name}-{local_id + 1:03}"
+set_index, local_index = divmod(task, INSTANCE_COUNT)
+set_name = sets[set_index]
+name = f"{set_name}-{local_index + 1:03}"
+source_file = base / "Beasley" / f"{set_name}.txt"
+width, height, boxes = read_instances(source_file)[local_index]
+if len(boxes) > max_items:
+    raise ValueError(f"{name}: {len(boxes)} boxes exceed native limit {max_items}")
 
-spec = importlib.util.spec_from_file_location("mhkp_sa", BASE / "3DMHKP-SA.py")
-sa = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sa)
+items = {i: (box["width"], box["height"], 1) for i, box in enumerate(boxes, 1)}
+revenues = {i: box["profit"] for i, box in enumerate(boxes, 1)}
 
-move_profile = os.environ.get("BEASLEY_SA_MOVE_PROFILE", "tuned")
-base_weights = dict(sa.MOVE_WEIGHTS)
-profile_weights = {
-    "tuned": {
-        **base_weights,
-        "relocate": 0,
-        "swap": 0.25,
-        "2opt": 0.25,
-        "promote": 1,
-        "demote": 1,
-        "orient": 0.0,
-        "container": 0.0,
-    },
-    "orient2": {
-        **base_weights,
-        "relocate": 0,
-        "swap": 1,
-        "2opt": 1,
-        "promote": 1,
-        "demote": 1,
-        "orient": 2,
-        "container": 0.0,
-    },
-}
-if move_profile not in profile_weights:
-    raise SystemExit("BEASLEY_SA_MOVE_PROFILE must be tuned or orient2")
-selected_weights = profile_weights[move_profile]
-if selected_weights is not None:
-    sa.MOVE_WEIGHTS.clear()
-    sa.MOVE_WEIGHTS.update(selected_weights)
 
-instance_file = BASE / "Beasley" / f"{set_name}.txt"
-instances = beasley2d_opt.read_instances(instance_file)
-width, height, items = instances[local_id]
+def audit(packing):
+    seen = set()
+    revenue = 0
+    for index, box in enumerate(packing):
+        customer, position, dims = box["customer"], box["position"], box["dims"]
+        if customer in seen or customer not in items:
+            raise ValueError("duplicate or unknown customer")
+        seen.add(customer)
+        if tuple(dims) != items[customer]:
+            raise ValueError("changed box dimensions")
+        if not all(0 <= position[a] and position[a] + dims[a] <= (width, height, 1)[a]
+                   for a in range(3)):
+            raise ValueError("wall violation")
+        for other in packing[index + 1:]:
+            q, e = other["position"], other["dims"]
+            if not any(position[a] + dims[a] <= q[a] or q[a] + e[a] <= position[a]
+                       for a in range(3)):
+                raise ValueError("overlap")
+        revenue += revenues[customer]
+    return revenue
 
-by_type = {}
-for item in items:
-    key = (item["id"], item["width"], item["height"], item["profit"])
-    by_type[key] = by_type.get(key, 0) + 1
 
-with tempfile.TemporaryDirectory(prefix="beasley_sa_") as tmp:
-    tmp_path = Path(tmp) / f"{instance_stem}.txt"
-    with tmp_path.open("w", encoding="utf-8") as handle:
-        handle.write("#! value-mode: flat\n")
-        handle.write("BOXES\n")
-        for (type_id, box_w, box_h, profit), count in sorted(by_type.items()):
-            handle.write(f"{type_id + 1} {count} {box_w} {box_h} 1 {profit}\n")
-        handle.write("CONTAINERS\n")
-        handle.write(f"1 1 {width} {height} 1\n")
+seed = 30_000_000 + task
+source = native_dir / "src" / "anchor_sa.c"
+source_hash = hashlib.sha256()
+for file in sorted((native_dir / "src").glob("*.h")) + [source]:
+    source_hash.update(file.name.encode("utf-8"))
+    source_hash.update(file.read_bytes())
 
-    try:
-        seed_offset = int(os.environ.get("BEASLEY_SA_SEED_OFFSET", "0"))
-    except ValueError:
-        raise SystemExit("BEASLEY_SA_SEED_OFFSET must be an integer") from None
-    seed = 10_000_000 + instance_id + seed_offset
-    random.seed(seed)
+with tempfile.TemporaryDirectory(prefix="beasley2d_anchor_") as work:
+    work = Path(work)
+    executable = work / "anchor_sa"
+    subprocess.run([
+        "cc", "-O3", "-std=c99", "-ffp-contract=off", f"-DMAX_N={max_items}",
+        str(source), "-lm", "-o", str(executable),
+    ], check=True)
+    native_input = work / "input.txt"
+    with native_input.open("w", encoding="utf-8") as file:
+        file.write(f"{len(items)} {width} {height}\n")
+        for customer, (w, h, _) in items.items():
+            file.write(f"{customer} {w} {h} {revenues[customer]}\n")
+    native_output = work / "run"
     started = time.monotonic()
+    subprocess.run([
+        str(executable), "--input", str(native_input), "--output", str(native_output),
+        "--seed", str(seed), "--seconds", str(seconds), "--no-rotations",
+    ], check=True)
+    wall_seconds = time.monotonic() - started
+    native = json.loads((native_output / "result.json").read_text(encoding="utf-8"))
+    events = [json.loads(line) for line in
+              (native_output / "history.jsonl").read_text(encoding="utf-8").splitlines()]
 
-    # 1 reproduces first-fit; larger values compare the first N feasible points.
-    try:
-        contact_points = int(os.environ.get("BEASLEY_SA_CONTACT_POINTS", "4"))
-    except ValueError:
-        raise SystemExit("BEASLEY_SA_CONTACT_POINTS must be a positive integer") from None
-    args = Namespace(
-        contact_points=contact_points,
-        instances=None,
-        instance_dir=BASE / "Mohanty",
-        instance_files=[tmp_path],
-        time_limit=100.0,
-        max_iterations=sa.MAX_ITERATIONS,
-        t_init=sa.T_INIT,
-        t_init_fraction=sa.T_INIT_FRACTION,
-        alpha=sa.ALPHA,
-        t_min=sa.T_MIN,
-        reheat_threshold=sa.REHEAT_THRESHOLD,
-        reheat_fraction=sa.REHEAT_FRACTION,
-        schedule=sa.SCHEDULE,
-        no_calibrate=False,
-        reheat_decay=sa.REHEAT_DECAY,
-        ep_limit=sa.EP_LIMIT,
-        seed=seed,
-        value_mode="flat",
-        greedy_only=False,
-        tag="beasley2d-SA-nrot-30s",
-        results_dir=results_dir,
-        no_report=True,
-        quiet=True,
-        command=(
-            "slurm_beasley2d_SA.sbatch -> 3DMHKP-SA.solve_instance "
-            "(converted Beasley 2D instance)"
-        ),
-    )
+if (native.get("status") != "complete" or native.get("dimensions") != 2
+        or native.get("rotations") is not False or not native.get("packing_audit")):
+    raise ValueError(f"{name}: unexpected native result")
+history = [{"seconds": event["seconds"], "value": event["best"]}
+           for event in events if event["kind"] in ("initial", "improvement", "repair_improvement")]
+if not history or history[-1]["value"] != native["revenue"]:
+    raise ValueError(f"{name}: native history does not match final revenue")
+packing = native["packing"]
+if audit(packing) != native["revenue"]:
+    raise ValueError(f"{name}: audited packing profit does not match the SA solution")
 
-    result = sa.solve_instance(tmp_path, args, allow_rotations=False)
-    runtime = time.monotonic() - started
-
-if result["verification"] != "ok":
-    raise ValueError(f"SA packing failed verification: {result['verification']}")
-
-bound = result["kp_bound"]
-value = result["value"]
-gap_percent = (100.0 * (bound - value) / bound) if bound else None
-
-output = {
-    "instance": local_id + 1,
+result = {
+    "instance": name,
+    "instance_name": name,
     "source": f"Beasley/{set_name}",
-    "source_file": str(instance_file),
-    "instance_name": instance_stem,
-    "container": [width, height],
-    "item_count": len(items),
+    "source_instance": local_index + 1,
+    "source_file": str(source_file),
+    "solver": "3dkp_wendt1412.native_anchor_sa (standalone)",
+    "status": "complete",
+    "value_mode": "flat",
     "allow_rotations": False,
-    "placement_rule": "first_fit" if contact_points == 1 else "max_contact",
-    "contact_points": contact_points,
-    "decoder": "c" if os.environ.get("SA_2D_DECODER_LIBRARY") else "python",
-    "move_profile": move_profile,
-    "move_weights": result["sa"]["move_weights"],
-    "effective_move_weights": result["sa"]["effective_move_weights"],
-    "evaluated_neighbors_per_second": result["sa"]["evaluated_neighbors_per_second"],
-    "status": "optimal" if result.get("optimal") else "not_proven",
-    "proven_optimal": bool(result.get("optimal")),
-    "value": value,
-    "one_dimensional_optimum": bound,
-    "one_dimensional_deviation_percent": gap_percent,
-    "continuous_bound": result.get("ck_bound"),
-    "runtime_seconds": runtime,
-    "best_found_seconds": result.get("sa", {}).get("best_time"),
-    "iterations": result.get("sa", {}).get("iterations"),
+    "container": [width, height, 1],
+    "item_count": len(items),
+    "value": native["revenue"],
+    "runtime_seconds": native["elapsed_seconds"],
+    "process_wall_seconds": wall_seconds,
+    "setup_seconds": native["setup_seconds"],
+    "time_limit_seconds": seconds,
+    "best_found_seconds": history[-1]["seconds"],
+    "iterations": native["steps"],
+    "population_size": 1,
+    "cotrans_probability": 0.0,
+    "schedule": native["annealing_policy"],
+    "final_temperature": native["final_temperature"],
+    "acceptance_rate": native["accepted"] / native["steps"] if native["steps"] else None,
+    "projection": native["projection"],
+    "native_source_sha256": source_hash.hexdigest(),
+    "native_max_items": max_items,
     "seed": seed,
-    "time_limit_seconds": args.time_limit,
+    "verification": "ok",
+    "history": history,
+    "packing": {"1": packing},
 }
-
-results_dir.mkdir(parents=True, exist_ok=True)
-out_path = results_dir / f"{instance_stem}.json"
-out_path.write_text(json.dumps(output, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-print(f"Result written to {out_path}", flush=True)
+output = output_dir / f"{name}.json"
+tmp = output.with_suffix(output.suffix + ".tmp")
+tmp.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+tmp.replace(output)
+print(f"Result written to {output}: value={native['revenue']}", flush=True)
 PY
