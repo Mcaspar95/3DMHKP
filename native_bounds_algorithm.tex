@@ -1,0 +1,227 @@
+% Requires amsmath, algorithm, and algpseudocode.
+\subsection{Upper Bounds for Orthogonal Knapsack Packing}
+\label{sec:native-packing-bounds}
+
+Anchor-SA constructs a feasible packing and thus provides a lower bound
+on the maximum profit. To assess its quality, we also compute an upper
+bound using the \emph{Enhanced bound stack (v2)} in binary mode.
+Instead of choosing placement coordinates, the model selects items and
+orientations subject to necessary conditions for a feasible packing.
+Every feasible packing satisfies these conditions, but a selection that
+satisfies them need not admit a packing. Consequently, the optimum of
+the selection model is an upper bound on the packing optimum.
+
+\begin{table}[htbp]
+\centering
+\caption{Notation for the single-container upper-bound computation}
+\label{tab:native-bounds}
+\small
+\begin{tabular}{@{}p{0.24\linewidth}@{\quad}p{0.70\linewidth}@{}}
+\hline
+Symbol & Explanation \\
+\hline
+$C_d,\ V$ & Container extent along axis $d$ and volume $V=C_1C_2C_3$ \\
+$\mathcal I,\ p_i,\ v_i$ & Items that fit individually, their profits and volumes \\
+$G_i,\ J$ & Fitting orientations of item $i$ and their disjoint union over all items \\
+$\ell_{jd},\ c_j$ & Length along axis $d$ and profit $c_j=p_i$ of option $j\in G_i$ \\
+$x_j,\ y_j$ & Binary selection variable and its continuous relaxation \\
+$w_{jd},\ B_d$ & Transformed length and capacity on axis $d$ \\
+$\mathcal R,\ \mathcal A$ & All generated inequalities and the active subset in the integer solve \\
+$a_{rj},\ b_r$ & Coefficient of option $j$ and right-hand side of row $r$ \\
+$\lambda_r$ & Nonnegative multiplier for the normalized row $r$ \\
+$U,\ T^{\max}$ & Best upper bound retained and final solver time limit in seconds \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Instance preparation and orientation selection.}
+For EP3, we use the original box and container dimensions. For EP2, we
+give each rectangle and the container unit depth. Volume then equals
+area, and every fitting orientation has unit depth. For each physical
+item, we retain the distinct permutations of its dimensions that fit
+the container. If rotations are disabled, only the input orientation
+is considered. We discard items with no fitting orientation.
+
+For each remaining item $i$, at most one option in $G_i$ may be selected.
+The initial binary model is
+\[
+\begin{aligned}
+    \max\quad & \sum_{j\in J} c_j x_j \\
+    \text{subject to}\quad
+    & \sum_{j\in G_i}x_j\le 1 && (i\in\mathcal I),\\
+    & \sum_{i\in\mathcal I}v_i\sum_{j\in G_i}x_j\le V,\\
+    & x_j\in\{0,1\} && (j\in J).
+\end{aligned}
+\]
+The same option variables appear in every subsequent inequality. This
+prevents an item from using different orientations to satisfy different
+capacity constraints.
+
+\paragraph{Fractional volume bound.}
+Ignoring geometry and allowing fractions of items gives a separate
+fractional knapsack problem. We process items in non-increasing order
+of $p_i/v_i$, taking as much of each item as the remaining volume permits.
+The resulting profit $U_{\mathrm{vol}}$ is evaluated with rational
+arithmetic and remains available even if the integer solve times out.
+
+\paragraph{Geometric capacity inequalities.}
+Volume alone cannot account for unusable space. For example, two
+rectangles of size $6\times 6$ occupy only 72 units of area but cannot
+both fit in a $10\times 10$ container. We strengthen the model with
+the following necessary conditions.
+\begin{enumerate}
+    \item \textbf{Conservative scales.}
+    For each axis $d$, choose nonnegative weights $w_{jd}$ and a
+    positive capacity $B_d$ such that any set of options from distinct
+    items that fits end to end on that axis also fits after scaling:
+    \[
+        \sum_{j\in P}\ell_{jd}\le C_d
+        \quad\Longrightarrow\quad
+        \sum_{j\in P}w_{jd}\le B_d.
+    \]
+    The conservative-scale product inequality is
+    \[
+        \sum_{j\in J}
+        \left(\prod_{d=1}^{3}\frac{w_{jd}}{B_d}\right)x_j\le 1.
+    \]
+    The identity scales recover the volume constraint. The solver
+    also combines threshold, floor and rounding transformations.
+    For data-dependent scales, a one-dimensional knapsack dynamic
+    program tightens the transformed capacity using the lengths
+    present in the instance, allowing repeated lengths.
+
+    \item \textbf{Cube dissection and projections.}
+    The solver dissects each box into cubes and groups them by side
+    length. It aggregates threshold-product and projection coefficients
+    back to the original item, so the cubes cannot be selected
+    independently. For example, cubes spanning more than half the
+    container on each of two axes must be separated along the third.
+    Unit cubes are omitted from these additional rows, so they add
+    no strength for the unit-depth EP2 instances.
+
+    \item \textbf{Orientation conflicts and item cliques.}
+    Options $j$ and $k$ of different items cannot coexist if
+    $\ell_{jd}+\ell_{kd}>C_d$ for every axis $d$. The solver then
+    adds $x_j+x_k\le 1$. If every orientation pair of two items
+    conflicts, the items themselves are incompatible. A greedy
+    procedure finds sets $Q$ of pairwise incompatible items and adds
+    \[
+        \sum_{i\in Q}\sum_{j\in G_i}x_j\le 1.
+    \]
+\end{enumerate}
+
+\paragraph{Strengthening at the fractional solution.}
+The solver relaxes the binary restrictions to $0\le y_j\le 1$ and
+solves the resulting linear program (LP). It then expands the set of
+axis scales in five successive stages: Fekete--Schepers scales with
+parameters up to 20 and then 40, group lifting, cover inequalities,
+and fractional-threshold and composed scales. Group lifting uses a
+dynamic program that permits at most one orientation per item. It
+raises the weight of an option to the transformed capacity left after
+the largest possible contribution from the other items in the remaining
+physical length.
+
+For each stage, the solver tests products of the available scales at
+the current LP solution. It ranks products with normalized activity
+above $1+10^{-8}$, takes the 256 most violated candidates at most,
+removes duplicates within that batch and adds the resulting rows.
+It then solves the LP again. Each stage allows up to two such rounds
+and stops earlier if no violated product is found.
+
+\paragraph{Rational LP certificate.}
+Write each row as $\sum_j a_{rj}x_j\le b_r$ with $b_r>0$.
+The solver obtains nonnegative rational multipliers $\lambda_r$ from
+the numerical LP dual solution. For any such multipliers, an upper
+bound is
+\[
+    U_{\mathrm{LP}}(\lambda)=
+    \sum_{r\in\mathcal R}\lambda_r+
+    \sum_{j\in J}\max\left\{0,\,
+        c_j-\sum_{r\in\mathcal R}\lambda_r\frac{a_{rj}}{b_r}
+    \right\}.
+\]
+The first term bounds the weighted sum of normalized rows. The second
+covers any remaining positive profit coefficient using $x_j\le 1$.
+Thus the multipliers need not be exact optimal dual values. The native
+solver evaluates this expression with GMP rational arithmetic and
+retains the smallest certificate obtained.
+
+\paragraph{Binary optimization and row generation.}
+The final solver budget starts after model construction and LP
+strengthening. An additional LP solve on all generated rows receives
+up to one quarter of this budget, capped at five seconds and subject
+to a one-millisecond minimum. The initial active set contains the
+volume row, normalized unit-coefficient rows with at most six nonzero
+entries, and rows with certificate multipliers above $10^{-9}$.
+
+HiGHS solves the restricted binary model. Since omitting rows only
+relaxes a maximization problem, its global dual bound also bounds
+the original packing profit. The solver checks each returned binary
+candidate against all generated inequalities using integer arithmetic.
+If any are violated, it adds up to 64 rows with the largest relative
+violations $(\sum_j a_{rj}x_j-b_r)/b_r$ and solves again within the
+remaining budget.
+
+\paragraph{Reported upper bound.}
+For integer profits, the solver rounds each finite HiGHS global dual
+bound upward after converting it to the maximization convention.
+It retains the smallest of these bounds, the fractional volume bound
+and the rational LP certificates. A candidate's profit may further
+tighten this bound only if HiGHS proves restricted optimality and the
+candidate passes every generated row. The final bound is rounded down
+because the packing profit is integral. The HiGHS global dual bound
+is a numerical solver bound, not a GMP certificate.
+
+An optimal selection need not be geometrically packable. However, if
+the returned upper bound equals the profit of a verified Anchor-SA
+packing for the same instance and rotation policy, that packing is
+optimal.
+
+\begin{algorithm}[htbp]
+\caption{Enhanced upper bound for single-container packing with integer profits}
+\label{alg:native-bounds}
+\small
+\begin{algorithmic}[1]
+\Procedure{PackingUpperBound}{$\mathcal I,p,C,T^{\max}$}
+    \State Generate fitting options $G_i$ and remove items with $G_i=\emptyset$
+    \If{$\mathcal I=\emptyset$}
+        \State \Return $0$
+    \EndIf
+    \State Build volume, orientation, box, cube and projection rows
+    \State Add mixed products, conflict rows and clique rows to form $\mathcal R$
+    \State Initialize the axis scales and solve the LP over $\mathcal R$
+    \State $U\gets\min\{U_{\mathrm{vol}},U_{\mathrm{LP}}(\lambda)\}$
+    \For{each of the five scale families in sequence}
+        \State Expand the axis scales using the current LP solution $y$
+        \For{$k=1,2$}
+            \State $\mathcal H\gets$ up to 256 violated product rows at $y$
+            \If{$\mathcal H=\emptyset$}
+                \State \textbf{break}
+            \EndIf
+            \State $\mathcal R\gets\mathcal R\cup\mathcal H$; solve the updated LP
+            \State Update $y,\lambda$; $U\gets\min\{U,U_{\mathrm{LP}}(\lambda)\}$
+        \EndFor
+    \EndFor
+    \State Start the solver clock; solve the LP over $\mathcal R$ for new multipliers
+    \State $U\gets\min\{U,U_{\mathrm{LP}}(\lambda)\}$; initialize $\mathcal A\subseteq\mathcal R$
+    \While{elapsed solver time is less than $T^{\max}$}
+        \State Solve the binary model over $\mathcal A$ with the remaining time
+        \If{a finite maximization dual bound $D$ is available}
+            \State $U\gets\min\{U,\lceil D\rceil\}$
+        \EndIf
+        \If{no usable binary candidate $x$ is available}
+            \State \textbf{break}
+        \EndIf
+        \State $\mathcal V\gets\{r\in\mathcal R:\sum_j a_{rj}x_j>b_r\}$
+        \If{$\mathcal V=\emptyset$}
+            \If{the restricted model was solved to optimality}
+                \State $U\gets\min\{U,\sum_j c_jx_j\}$
+            \EndIf
+            \State \textbf{break}
+        \EndIf
+        \State Add up to 64 most violated rows from $\mathcal V$ to $\mathcal A$
+    \EndWhile
+    \State \Return $\lfloor U\rfloor$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
