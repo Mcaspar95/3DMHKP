@@ -6,8 +6,8 @@
 #SBATCH --mem=3G
 #SBATCH --time=2:00:00
 #SBATCH --mail-type=END,FAIL
-##SBATCH --constraint="EPYC_7262"
-#SBATCH --constraint="XEON_E5_2637v3"
+#SBATCH --constraint="EPYC_7262"
+##SBATCH --constraint="XEON_E5_2637v3"
 
 set -euo pipefail
 source /home/mcaspar/3DPCPTP/bin/activate
