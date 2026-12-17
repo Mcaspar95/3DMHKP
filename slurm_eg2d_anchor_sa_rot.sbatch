@@ -40,10 +40,10 @@ if [[ ! "${SLURM_ARRAY_TASK_ID}" =~ ^[0-9]+$ ]] || \
     exit 1
 fi
 if ! command -v cc >/dev/null 2>&1; then
-    echo "Anchor SA requires a C compiler (cc) for 3dkp_wendt1412/native_anchor_core.c" >&2
+    echo "Anchor SA requires a C compiler (cc)" >&2
     exit 1
 fi
-if [ ! -f "${SLURM_SUBMIT_DIR}/3dkp_wendt1412/native_anchor_core.c" ]; then
+if [ ! -f "${SLURM_SUBMIT_DIR}/3dkp_wendt1412/native_anchor_sa/src/anchor_sa.c" ]; then
     echo "Missing native Anchor-SA sources in ${SLURM_SUBMIT_DIR}/3dkp_wendt1412" >&2
     exit 1
 fi
@@ -56,18 +56,18 @@ mkdir -p "${results_dir}"
 # Override with sbatch --export=ALL,EG2D_ANCHOR_SA_SECONDS=3600.
 python3 - "${instance}" "${results_dir}/${name}.json" "${EG2D_ANCHOR_SA_SECONDS:-600}" <<'PY'
 import csv
+import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 base = Path(os.environ["SLURM_SUBMIT_DIR"])
-sys.path.insert(0, str(base / "3dkp_wendt1412"))
-from anchor_sa import anchor_repair_simulated_annealing
-from metaheuristics import validate_solution
-from native_anchor import backend
+native_dir = base / "3dkp_wendt1412" / "native_anchor_sa"
 
 
 def read_instance(path):
@@ -132,90 +132,84 @@ expected_boxes = int(path.stem.split("-")[1])
 if len(items) != expected_boxes:
     raise ValueError(f"{path}: expected {expected_boxes} rectangles, found {len(items)}")
 
-# Unit depth embeds EP2 in the 3D decoder; only in-plane rotations can fit.
+# The standalone 2D solver represents output as unit-depth boxes.
 instance = {
-    "name": path.stem,
-    "n": len(items),
-    "m": 1,
     "vehicles": {1: (width, height, 1)},
     "items": items,
     "revenues": revenues,
-    "costs": {},
-    "gamma": 0.0,
-    "allow_rotations": True,
 }
 
 seed = 30_000_000 + int(os.environ["SLURM_ARRAY_TASK_ID"])
-history = []
-# Compile/load before timing. Timed schedules require native mode and do not fall back.
-backend()
-started = time.monotonic()
+source = native_dir / "src" / "anchor_sa.c"
+source_hash = hashlib.sha256()
+for file in sorted((native_dir / "src").glob("*.h")) + [source]:
+    source_hash.update(file.name.encode("utf-8"))
+    source_hash.update(file.read_bytes())
 
+# Compile in private temporary storage, avoiding shared-binary races in the array.
+with tempfile.TemporaryDirectory(prefix="eg2d_anchor_") as work:
+    work = Path(work)
+    executable = work / "anchor_sa"
+    subprocess.run([
+        "cc", "-O3", "-std=c99", "-ffp-contract=off",
+        str(source), "-lm", "-o", str(executable),
+    ], check=True)
+    native_input = work / "input.txt"
+    with native_input.open("w", encoding="utf-8") as file:
+        file.write(f"{len(items)} {width} {height}\n")
+        for customer, (w, h, _) in items.items():
+            file.write(f"{customer} {w} {h} {revenues[customer]}\n")
+    native_output = work / "run"
+    started = time.monotonic()
+    subprocess.run([
+        str(executable), "--input", str(native_input), "--output", str(native_output),
+        "--seed", str(seed), "--seconds", str(seconds),
+    ], check=True)
+    wall_seconds = time.monotonic() - started
+    native = json.loads((native_output / "result.json").read_text(encoding="utf-8"))
+    events = [json.loads(line) for line in
+              (native_output / "history.jsonl").read_text(encoding="utf-8").splitlines()]
 
-def observe_best(snapshot):
-    solution = snapshot.best_feasible_solution
-    if not history or solution.revenue > history[-1]["value"]:
-        history.append({
-            "seconds": time.monotonic() - started,
-            "value": solution.revenue,
-        })
-
-
-solution = anchor_repair_simulated_annealing(
-    instance,
-    iterations=10**18,
-    seed=seed,
-    time_limit=seconds,
-    population_size=1,
-    cotrans_probability=0.0,
-    allow_rotations=True,
-    schedule="reheating",
-    progress_callback=observe_best,
-)
-runtime = time.monotonic() - started
-if not history or solution.revenue > history[-1]["value"]:
-    history.append({"seconds": runtime, "value": solution.revenue})
-validate_solution(instance, solution)
-packing = {
-    str(vehicle): [
-        {
-            "customer": box.customer,
-            "position": list(box.position),
-            "dims": list(box.dims),
-        }
-        for box in boxes
-    ]
-    for vehicle, boxes in solution.packing.items()
-}
-if audit(instance, packing) != solution.revenue:
+if (native.get("status") != "complete" or native.get("dimensions") != 2
+        or native.get("rotations") is not True or not native.get("packing_audit")):
+    raise ValueError(f"{path}: unexpected native result")
+history = [{"seconds": event["seconds"], "value": event["best"]}
+           for event in events if event["kind"] in ("initial", "improvement", "repair_improvement")]
+if not history or history[-1]["value"] != native["revenue"]:
+    raise ValueError(f"{path}: native history does not match final revenue")
+packing = {"1": native["packing"]}
+if audit(instance, packing) != native["revenue"]:
     raise ValueError("Audited packing profit does not match the SA solution")
 
 result = {
     "instance": path.stem,
     "source": "Egeblad/ep2",
     "source_file": str(path),
-    "solver": "3dkp_wendt1412.native_anchor_sa",
+    "solver": "3dkp_wendt1412.native_anchor_sa (standalone)",
     "status": "complete",
     "value_mode": "flat",
     "allow_rotations": True,
     "container": list(instance["vehicles"][1]),
     "item_count": len(items),
-    "value": solution.revenue,
-    "runtime_seconds": runtime,
+    "value": native["revenue"],
+    "runtime_seconds": native["elapsed_seconds"],
+    "process_wall_seconds": wall_seconds,
+    "setup_seconds": native["setup_seconds"],
     "time_limit_seconds": seconds,
     "best_found_seconds": history[-1]["seconds"],
-    "best_found_time_note": "First observed in a native progress snapshot; actual discovery may be earlier.",
-    "iterations": solution.search_steps,
+    "iterations": native["steps"],
     "population_size": 1,
     "cotrans_probability": 0.0,
-    "schedule": "reheating",
-    "final_temperature": solution.temperature,
-    "acceptance_rate": solution.acceptance_rate,
+    "schedule": native["annealing_policy"],
+    "final_temperature": native["final_temperature"],
+    "acceptance_rate": native["accepted"] / native["steps"] if native["steps"] else None,
+    "projection": native["projection"],
+    "native_source_sha256": source_hash.hexdigest(),
     "seed": seed,
     "verification": "ok",
     "history": history,
     "packing": packing,
 }
 save(output, result)
-print(f"Result written to {output}: value={solution.revenue}", flush=True)
+print(f"Result written to {output}: value={native['revenue']}", flush=True)
 PY
