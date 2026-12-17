@@ -1,0 +1,490 @@
+% Requires amsmath, algorithm, and algpseudocode.
+\subsection{Anchor-Repair Simulated Annealing: Move Operators and Search Dynamics}
+
+The EP3 rotation experiments use the timed \texttt{reheating} schedule of
+the native Anchor-SA solver. This schedule requires a single search
+chain and one container. We set the population size to one
+and the cooperation probability to zero. No information is exchanged
+between chains. Algorithm~\ref{alg:anchor_sa3d} describes this configuration.
+
+\paragraph{State representation and initialization.}
+The search operates on an anchor state
+\[
+    X=(a,\pi,o,\eta).
+\]
+Initially, all items are active ($a_i=1$), and $\pi$ is a uniformly
+random permutation of the items. For each item $i$, the algorithm draws
+an orientation $o_i$ uniformly from its distinct allowed orientations
+and each anchor coordinate $\eta_{i,d}$ uniformly from the integers
+between zero and the container extent $C_d$, inclusive.
+An active item is considered for placement but need not be packed.
+The objective counts only the profit of items actually placed:
+\[
+    f(S)=\sum_{i\in\mathcal P(S)}p_i,\qquad S=\mathcal D(X).
+\]
+
+\begin{table}[htbp]
+\centering
+\caption{Notation and reheating schedule for Anchor-Repair Simulated Annealing
+for the single-container 3DMHKP}
+\label{tab:AnchorSA3D}
+\small
+\begin{tabular}{@{}p{0.27\linewidth}@{\quad}p{0.68\linewidth}@{}}
+\hline
+Symbol & Explanation \\
+\hline
+$\mathcal I,\ p_i$ & Item set and profit of item $i$ \\
+$C_d,\ \mathcal O_i$ & Container extent along axis $d$ and distinct allowed orientations of item $i$ \\
+$X=(a,\pi,o,\eta)$ & Search state; $X'$ denotes a proposed state \\
+$a_i\in\{0,1\}$ & Whether the decoder attempts to place item $i$ \\
+$\pi,\ o_i$ & Processing order and orientation $o_i\in\mathcal O_i$ \\
+$\eta_{i,d}$ & Integer anchor coordinate in $\{0,\ldots,C_d\}$, not necessarily the final position \\
+$S=\mathcal D(X)$ & Feasible packing produced by anchor repair \\
+$\mathcal P(S),\ f(S)$ & Packed items and total profit $\sum_{i\in\mathcal P(S)}p_i$ \\
+$S^\star,\ f^\star$ & Best packing found and its profit \\
+$t,\ T^{\max}$ & Elapsed wall time and time limit in seconds \\
+$s,\ b_s,\ h_s$ & Stage index, absolute start time and sampling interval \\
+$R_s,\ \theta_s$ & \raggedright Reference and scaled temperatures:
+$\theta_s=R_s\max\{1,\sum_{i\in\mathcal I}p_i\}/633223$ \tabularnewline
+$\mathrm T,\ \tau$ & Current temperature and next sampling time \\
+$W,\ B,\ q$ & Current sample sequence, best completed window mean since the last reset, and consecutive non-improving window count \\
+\hline
+\end{tabular}
+
+\medskip
+\begin{tabular}{@{}rrrr@{}}
+\hline
+$s$ & $b_s$ (s) & $h_s$ (s) & $R_s$ \\
+\hline
+1 & 0     & $1/300$ & 31661.15 \\
+2 & 300   & 0.01    & 747.74331197038316 \\
+3 & 900   & 0.04    & 1248.8678465730668 \\
+4 & 3600  & 0.12    & 674.83833905327072 \\
+5 & 10800 & 0.48    & 1314.5977332348073 \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Anchor repair.}
+The decoder visits active items in order $\pi$. Starting at the anchor with
+orientation $o_i$, it checks the axes in order $x,y,z$. Along each axis,
+only boxes whose projections overlap the item on both other axes matter.
+The lower bound is the nearest far face at or below the current coordinate
+(or zero); the upper bound is the nearest near face of the remaining
+relevant boxes (or infinity). If the gap is too narrow, the decoder skips
+the item. Otherwise it moves the item to the lower bound and restarts at
+$x$ whenever the position changes. After a full pass without movement,
+it keeps the item only if it lies inside the container. Repair does not
+overwrite the anchors. The incremental decoder can reuse a placement or
+failure if the anchor, orientation and preceding set of placed boxes,
+including their geometry, are unchanged.
+
+\paragraph{Local move operators.}
+At each iteration, the native solver selects one of six moves with
+probability $1/6$ each. All choices within a move are uniform over the
+indicated alternatives.
+\begin{enumerate}
+    \item \textbf{Activity toggle.} Select item $i$ and set $a_i\gets 1-a_i$.
+    \item \textbf{Anchor reset.} Select an item $i$ and axis $d$, then
+    resample $\eta_{i,d}$ from $\{0,\ldots,C_d\}$.
+    \item \textbf{Anchor jitter.} Select an item and axis, add an integer
+    from $\{-3,\ldots,3\}$ to that coordinate and clip it to $[0,C_d]$.
+    \item \textbf{Orientation change.} Select an item and switch to a
+    different allowed orientation, if one exists.
+    \item \textbf{Order swap.} Exchange the positions of two distinct
+    items in $\pi$ if at least two items exist.
+    \item \textbf{Order relocation.} Remove an item from $\pi$ and
+    reinsert it at a randomly selected position, possibly its original one.
+\end{enumerate}
+If the proposal leaves $X$ unchanged, the solver reuses the current
+profit without decoding. Otherwise it evaluates $X'$ in a separate
+trial cache, which replaces the current cache only upon acceptance.
+
+\paragraph{Acceptance and best solution.}
+Let $\Delta f=f(\mathcal D(X'))-f(S)$. The Metropolis acceptance
+probability at temperature $\mathrm T$ is
+\[
+    \Pr(\text{accept})=
+    \begin{cases}
+        1, & \Delta f\ge 0,\\
+        \exp\!\left(\dfrac{\Delta f}{\max\{\mathrm T,10^{-12}\}}\right),
+            & \Delta f<0.
+    \end{cases}
+\]
+The solver discards trials that finish after the deadline. It updates
+the best packing only on a strict profit improvement and returns that
+packing rather than the final state of the chain.
+
+\paragraph{Adaptive cooling and reheating.}
+The solver starts at $\theta_1$ and samples the \emph{current} profit
+at intervals of $h_s$ seconds. It groups consecutive samples into
+non-overlapping windows of 100 observations. The first window establishes
+a reference mean. A strictly higher mean replaces the reference and
+resets the stagnation counter. After three consecutive windows without
+such an improvement, the solver multiplies $\mathrm T$ by $0.95$ and
+clears both the reference and the counter.
+
+Stage boundaries are absolute, not rescaled to the budget. A 3600-second
+run uses stages 1--3 of Table~\ref{tab:AnchorSA3D}, with transitions at
+300 and 900 seconds. At each transition, the solver sets
+$\mathrm T\gets\max\{\mathrm T,\theta_s\}$ for the new stage $s$,
+changes the sampling interval and resets all window statistics,
+including any partial window. It retains the current state and the
+best packing.
+
+\paragraph{Search dynamics.}
+Changing the order can alter which items fit even when all anchors
+remain fixed: an item placed earlier may occupy space needed by a later
+one. Conversely, an anchor or orientation change can alter the space
+available to subsequent items without changing their order. Accepting
+equal-profit moves lets the chain explore different arrangements at the
+same profit. Reheating can make temporary profit losses more likely,
+while the best packing remains available throughout the search.
+
+\begin{algorithm}[htbp]
+\caption{Anchor-Repair Simulated Annealing with adaptive reheating
+for the single-container 3DMHKP}
+\label{alg:anchor_sa3d}
+\small
+\begin{algorithmic}[1]
+\Procedure{AnchorRepairSA}{$\mathcal I,p,C,\mathcal O,T^{\max}$}
+    \State Set all $a_i\gets 1$ and draw a uniform random permutation $\pi$
+    \State Draw each $o_i$ uniformly from $\mathcal O_i$ and each $\eta_{i,d}$ uniformly from $\{0,\ldots,C_d\}$
+    \State $X\gets(a,\pi,o,\eta)$; $S\gets\mathcal D(X)$; $(S^\star,f^\star)\gets(S,f(S))$
+    \State $s\gets 1$; $\mathrm T\gets\theta_1$; $\tau\gets h_1$
+    \State $(W,B,q)\gets(\langle\rangle,-\infty,0)$
+    \State Start the search clock; $t\gets 0$
+    \While{$t<T^{\max}$}
+        \While{$s<5$ \textbf{and} $t\ge b_{s+1}$}
+            \State $s\gets s+1$; $\mathrm T\gets\max\{\mathrm T,\theta_s\}$; $\tau\gets t+h_s$
+            \State $(W,B,q)\gets(\langle\rangle,-\infty,0)$
+        \EndWhile
+        \If{$t\ge\tau$}
+            \State Append $f(S)$ to $W$; $\tau\gets t+h_s$
+            \If{$|W|=100$}
+                \State $\mu\gets\operatorname{mean}(W)$; $W\gets\langle\rangle$
+                \If{$\mu>B$}
+                    \State $B\gets\mu$; $q\gets 0$
+                \Else
+                    \State $q\gets q+1$
+                    \If{$q=3$}
+                        \State $\mathrm T\gets 0.95\,\mathrm T$; $B\gets-\infty$; $q\gets 0$
+                    \EndIf
+                \EndIf
+            \EndIf
+        \EndIf
+        \State $X'\gets\Call{LocalProposal}{X}$; $S'\gets S$
+        \If{$X'\ne X$}
+            \State $S'\gets\mathcal D(X')$ using a separate trial cache
+        \EndIf
+        \State $\Delta f\gets f(S')-f(S)$
+        \State $A\gets(\Delta f\ge0)$ \textbf{or} $\bigl(U[0,1)<\exp(\Delta f/\max\{\mathrm T,10^{-12}\})\bigr)$
+        \State $t\gets\Call{Elapsed}{}$
+        \If{$t>T^{\max}$}
+            \State \textbf{break} \Comment{Discard a late trial}
+        \EndIf
+        \If{$A$ \textbf{and} $X'\ne X$}
+            \State $(X,S)\gets(X',S')$; commit the trial cache
+            \If{$f(S)>f^\star$}
+                \State $(S^\star,f^\star)\gets(S,f(S))$
+            \EndIf
+        \EndIf
+    \EndWhile
+    \State \Return $(S^\star,f^\star)$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+
+
+\subsection{Anchor-Repair Simulated Annealing: Move Operators and Search Dynamics}
+
+The proposed Anchor-Repair Simulated Annealing (Anchor-SA) algorithm
+combines a geometry-aware solution representation, a native incremental
+packing decoder, and an adaptive temperature schedule with reheating.
+
+The implementation uses \texttt{population\_size}~$=1$ and
+\texttt{cotrans\_probability}~$=0$, as required by the native timed
+search mode. Consequently, the algorithm operates as a single-chain
+simulated annealing procedure without population-based cooperation.
+Exploration is instead controlled through complementary neighborhood
+operators, probabilistic acceptance of deteriorating solutions, and
+adaptive reheating.
+
+\paragraph{Solution representation.}
+
+The algorithm searches over an \emph{anchor state}
+\[
+X=(a,\pi,o,\eta),
+\]
+where:
+\begin{itemize}
+    \item $a$: binary activity vector indicating whether an item
+    is considered for packing,
+    \item $\pi$: permutation defining the item processing order,
+    \item $o$: orientation index of each item,
+    \item $\eta$: preferred three-dimensional anchor coordinates
+    $(x_i,y_i,z_i)$ of each item.
+\end{itemize}
+
+Initially, all items are active, the processing order is randomly
+permuted, and orientations and anchor coordinates are sampled
+uniformly from their respective domains.
+
+Each candidate state is evaluated using a native C-based
+anchor-repair decoder,
+\[
+S=\mathcal{D}(X),
+\]
+which constructs a feasible packing and determines its objective
+value as
+\[
+f(S)=\sum_{i\in\mathcal{P}(S)}p_i,
+\]
+where $\mathcal{P}(S)$ denotes the set of successfully packed
+items and $p_i$ denotes the profit of item $i$.
+
+\paragraph{Anchor-guided placement and feasibility repair.}
+
+The decoder processes active items according to the permutation
+$\pi$. For each item, its anchor coordinates and selected orientation
+define the initial position from which the placement procedure starts.
+
+The decoder iteratively adjusts the position along the three
+coordinate axes, considering the geometric restrictions imposed by
+previously packed items and the container boundaries. Whenever a
+coordinate is reduced, the axis examination restarts from the first
+axis.
+
+An item is accepted into the packing if the resulting position
+satisfies the containment and non-overlap constraints. Otherwise,
+the item is skipped.
+
+The anchor coordinates therefore represent preferred starting
+positions rather than fixed placement coordinates. This separation
+between the search representation and the decoded packing allows
+the algorithm to explore candidate states without requiring every
+local modification to directly produce a feasible packing.
+
+\paragraph{Local move operators.}
+
+At each iteration, one of the following six neighborhood operators
+is selected uniformly, each with probability $1/6$:
+
+\begin{enumerate}
+
+    \item \textbf{Activity toggle:}
+    Select an item $i$ and invert its activity status,
+    \[
+    a_i' = 1-a_i.
+    \]
+    This permits the inclusion or exclusion of items from the
+    packing procedure.
+
+    \item \textbf{Anchor reset:}
+    Select an item $i$ and a coordinate axis $d$ and uniformly
+    resample its anchor coordinate,
+    \[
+    \eta_{i,d}' \sim
+    \mathcal{U}\{0,\ldots,C_d\},
+    \]
+    where $C_d$ denotes the container dimension along axis $d$.
+
+    \item \textbf{Anchor jitter:}
+    Perturb one anchor coordinate by a small integer displacement,
+    \[
+    \eta_{i,d}' =
+    \min\{C_d,\max\{0,\eta_{i,d}+\delta\}\},
+    \]
+    where
+    \[
+    \delta\sim\mathcal{U}\{-3,-2,-1,0,1,2,3\}.
+    \]
+    This operator enables small geometric adjustments.
+
+    \item \textbf{Orientation change:}
+    Select an item and replace its current orientation with
+    another permitted orientation, if available.
+
+    \item \textbf{Order swap:}
+    Select two distinct items and exchange their positions
+    in the processing permutation $\pi$.
+
+    \item \textbf{Order relocation:}
+    Remove one item from the processing sequence and reinsert
+    it at a randomly selected position.
+
+\end{enumerate}
+
+The combination of these operators allows both small local
+adjustments and larger structural modifications of the packing.
+In particular, changes to the processing order may substantially
+alter the resulting packing, even when the anchor coordinates
+remain unchanged.
+
+\paragraph{Incremental native decoding.}
+
+To reduce the computational effort associated with repeated
+candidate evaluations, the algorithm employs an incremental
+native decoder.
+
+Previously computed placements or placement failures can be
+reused whenever the corresponding anchor, orientation, and set
+of previously placed items, including their geometric positions
+and dimensions, remain unchanged.
+
+Candidate evaluations are performed using a separate trial cache.
+If a candidate is accepted, the trial cache becomes the current
+cache; otherwise, the previous cache is retained. Proposals that
+leave the search state unchanged do not require an additional
+decoding operation.
+
+This mechanism reduces redundant geometric computations and
+can increase the number of candidate solutions evaluated within
+a fixed computational time budget.
+
+\paragraph{Acceptance criterion.}
+
+Given a current state $X$ and a proposed neighboring state $X'$,
+the objective difference is defined as
+\[
+\Delta f =
+f\bigl(\mathcal{D}(X')\bigr)
+-
+f\bigl(\mathcal{D}(X)\bigr).
+\]
+
+The candidate is accepted according to the Metropolis criterion,
+\[
+\Pr[\mathrm{accept}] =
+\begin{cases}
+1, & \Delta f\geq 0,\\[4pt]
+\displaystyle
+\exp\!\left(
+\frac{\Delta f}{\max\{\mathrm{T},10^{-12}\}}
+\right),
+& \Delta f<0,
+\end{cases}
+\]
+where $\mathrm{T}$ denotes the current temperature.
+
+Improving and equal-quality solutions are always accepted,
+whereas deteriorating solutions are accepted with a probability
+depending on the magnitude of the deterioration and the current
+temperature.
+
+The best feasible solution encountered throughout the search
+is stored separately and is not lost when a deteriorating
+solution is accepted.
+
+\paragraph{Adaptive temperature control.}
+
+In contrast to conventional simulated annealing with a fixed
+geometric cooling schedule, the proposed algorithm employs
+an adaptive cooling mechanism based on the observed development
+of the current objective value.
+
+The objective value is sampled at predefined wall-clock time
+intervals. Each observation window consists of 100 consecutive
+samples, with the corresponding mean objective value given by
+\[
+\overline{f}_w =
+\frac{1}{100}
+\sum_{j=1}^{100} f(S_{w,j}).
+\]
+
+If the mean objective value exceeds the best window mean
+recorded since the previous reset, the reference mean is
+updated and the stagnation counter is reset.
+
+Otherwise, the stagnation counter is incremented. After three
+consecutive observation windows without improvement, the
+temperature is reduced according to
+\[
+\mathrm{T}\gets 0.95\,\mathrm{T}.
+\]
+
+Following each temperature reduction, the reference mean and
+stagnation counter are reset.
+
+This mechanism adapts the cooling process to the observed
+search dynamics rather than to a predetermined number of
+iterations.
+
+\paragraph{Adaptive reheating.}
+
+To facilitate renewed exploration during long computational
+runs, the algorithm additionally employs a multi-stage
+reheating mechanism.
+
+The target temperature of stage $s$ is scaled according to
+the total available item profit,
+\[
+\theta_s =
+R_s
+\frac{\max\{1,\sum_{i\in\mathcal{I}}p_i\}}
+{633223},
+\]
+where $R_s$ denotes the reference temperature of stage $s$.
+
+At the beginning of each subsequent stage, the temperature
+is updated according to
+\[
+\mathrm{T}\gets\max\{\mathrm{T},\theta_s\}.
+\]
+
+The sampling interval is adjusted, and all observation-window
+statistics are reset. Both the current search state and the
+best solution found so far are retained.
+
+For a computational time limit of 3600 seconds, the following
+three stages are applied:
+
+\begin{center}
+\begin{tabular}{rrrr}
+\hline
+Stage & Start (s) & Sampling interval (s) & $R_s$ \\
+\hline
+1 & 0   & $1/300$ & 31661.1500 \\
+2 & 300 & 0.01    & 747.7433 \\
+3 & 900 & 0.04    & 1248.8678 \\
+\hline
+\end{tabular}
+\end{center}
+
+Reheating increases the probability of accepting deteriorating
+solutions whenever the new target temperature exceeds the
+current temperature. This allows the search to escape stagnating
+regions without restarting the complete optimization procedure.
+
+\paragraph{Search dynamics and computational efficiency.}
+
+The proposed Anchor-SA algorithm combines several complementary
+mechanisms:
+
+\begin{itemize}
+    \item geometry-aware modifications through anchor resets,
+    anchor perturbations, and orientation changes,
+    \item structural modifications through item activation,
+    order swaps, and order relocations,
+    \item feasibility-preserving decoding through native
+    anchor repair,
+    \item computational acceleration through incremental
+    decoding and cache reuse,
+    \item adaptive cooling based on observed search stagnation,
+    \item diversification through scheduled reheating.
+\end{itemize}
+
+These mechanisms provide a balance between exploration and
+intensification. While small anchor perturbations support the
+refinement of existing packing configurations, larger geometric
+and sequencing modifications enable the exploration of
+structurally different solutions.
+
+Adaptive cooling promotes intensification when the search
+stagnates, whereas reheating permits renewed exploration.
+Together with the computational efficiency of the native
+decoder, these mechanisms allow the algorithm to investigate
+a large number of candidate solutions within a fixed
+computational time budget without requiring population-based
+cooperation.
