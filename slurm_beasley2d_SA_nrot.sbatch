@@ -31,7 +31,7 @@ results_dir="${SLURM_SUBMIT_DIR}/results_Beasley2D_anchor_SA_nrot/${SLURM_ARRAY_
 mkdir -p "${results_dir}"
 
 # Override with sbatch --export=ALL,BEASLEY2D_ANCHOR_SA_SECONDS=60.
-python3 - "${SLURM_ARRAY_TASK_ID}" "${results_dir}" "${BEASLEY2D_ANCHOR_SA_SECONDS:-30}" <<'PY'
+python3 - "${SLURM_ARRAY_TASK_ID}" "${results_dir}" "${BEASLEY2D_ANCHOR_SA_SECONDS:-60}" <<'PY'
 import hashlib
 import json
 import math
